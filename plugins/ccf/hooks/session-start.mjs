@@ -21,7 +21,7 @@ const managed = existsSync(planDir) || hasClaudeMd;
 
 let msg =
   "<ccf>This project follows the CCF (Claude Context First) workflow: context-first, spec-driven, " +
-  "parallel by waves (independent tasks run at once, each in its own isolated worktree; linked tasks wait). " +
+  "all code written in the main session (agents only analyze, trace bugs and review), built and tested once after the last task. " +
   "Ground every design decision in Context7 + Microsoft Learn. Keep CLAUDE.md/.claude always fresh.";
 
 if (!managed) {

@@ -1,15 +1,9 @@
-import { hotspotClasses, mergeSliceAnswers } from "./slice-check.mjs";
-
-const COLLISION_ADVICE =
-  "Move the edits to these shared files into one final task that Depends on the others, so the feature tasks can run in parallel.";
-
 function usable(tasks = [{ id: "", title: "", taskFile: "", files: [""], criteria: [""], dependsOn: [""] }]) {
   if (!Array.isArray(tasks)) return [];
   return tasks
     .filter((t) => t && typeof t === "object" && String(t.id ?? "").trim())
     .map((t) => ({
       id: String(t.id).trim(),
-      title: String(t.title ?? ""),
       taskFile: t.taskFile ? String(t.taskFile) : null,
       files: Array.isArray(t.files) ? t.files.map(String) : [],
       criteria: Array.isArray(t.criteria) ? t.criteria.map(String) : [],
@@ -35,6 +29,18 @@ function reachability(tasks = [{ id: "", dependsOn: [""] }]) {
   return reach;
 }
 
+export function executionOrder(tasks = [{ id: "", dependsOn: [""] }]) {
+  const waiting = [...tasks];
+  const order = [""].slice(1);
+  while (waiting.length) {
+    const pending = new Set(waiting.map((t) => t.id));
+    const next = waiting.findIndex((t) => !t.dependsOn.some((d) => pending.has(d)));
+    if (next < 0) break;
+    order.push(waiting.splice(next, 1)[0].id);
+  }
+  return order;
+}
+
 export function lintPlan(input = { tasks: [{ id: "", title: "", taskFile: "", files: [""], criteria: [""], dependsOn: [""] }], knownIds: [""] }) {
   const tasks = usable(input?.tasks);
   const known = new Set(Array.isArray(input?.knownIds) ? input.knownIds.map(String) : []);
@@ -52,18 +58,5 @@ export function lintPlan(input = { tasks: [{ id: "", title: "", taskFile: "", fi
   const cyclic = tasks.filter((t) => reach.get(t.id)?.has(t.id)).map((t) => t.id);
   if (cyclic.length) findings.push({ kind: "dependency-cycle", tasks: cyclic });
 
-  const ordered = (a = "", b = "") => !!reach.get(a)?.has(b) || !!reach.get(b)?.has(a);
-  const classes = [...new Set(tasks.flatMap((t) => hotspotClasses(t.files)))];
-  for (const hotspot of classes) {
-    const touching = tasks.filter((t) => hotspotClasses(t.files).includes(hotspot));
-    const clashing = touching.filter((a) => touching.some((b) => b.id !== a.id && !ordered(a.id, b.id)));
-    if (clashing.length < 2) continue;
-    const files = [...new Set(clashing.flatMap((t) => t.files.filter((f) => hotspotClasses([f]).includes(hotspot))))];
-    findings.push({ kind: "hotspot-collision", hotspot, tasks: clashing.map((t) => t.id), files, advice: COLLISION_ADVICE });
-  }
-
-  const merged = mergeSliceAnswers(tasks, [], { askedJev: false });
-  const edgeCounts = new Map();
-  for (const e of merged.edges) edgeCounts.set(e.kind, (edgeCounts.get(e.kind) ?? 0) + 1);
-  return { findings, waveCount: merged.waves.length, serial: tasks.length >= 3 && merged.waves.length === tasks.length, edgeKinds: Object.fromEntries(edgeCounts) };
+  return { findings, order: executionOrder(tasks) };
 }

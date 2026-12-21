@@ -1,16 +1,22 @@
 ---
-description: Use only when the user explicitly asks to run the planned backlog, because it merges branches and commits. Executes the todo/in-progress backlog in parallel waves, one worktree-isolated agent per task, merge each wave through the preflight gate and integrate-wave, then run /ccf:check once and /ccf:updatespec.
+description: Use only when the user explicitly asks to run the planned backlog, because it writes application code for every open task. Codes the todo/in-progress backlog one task after another in this session, runs the build, type-check and full test suite once at the end, then /ccf:check once and /ccf:updatespec.
 argument-hint: "[optional: task range]"
-allowed-tools: Read, Edit, Glob, Grep, Task, Skill, AskUserQuestion, TaskCreate, TaskUpdate, TaskList, Bash
+allowed-tools: Read, Write, Edit, Glob, Grep, Task, SendMessage, Skill, AskUserQuestion, TaskCreate, TaskUpdate, TaskList, Bash
 model: opus
 ---
 
-You are running CCF `/ccf:cook`. You are the **wave orchestrator**: once `/ccf:plan` has produced a backlog, you split it into waves of tasks that code proves independent, run every task of a wave at the same time in its own worktree-isolated agent, and merge each wave through a mandatory gate before the next wave starts. You write application code yourself only for a task `plan-waves.mjs --inline` marked `inline` (step 4a0); every other task is written by an agent inside its own worktree and only there.
+You are running CCF `/ccf:cook`. Once `/ccf:plan` has produced a backlog, you write the code and tests of EVERY open task yourself, in this session, one task after another. Only when all of them are coded do you run the build, the type-check and the tests, once, for the whole backlog. Agents never write code here: they only analyze, trace bugs and review.
 
 **Mutually exclusive with `auto-verify.mjs --auto-verify`:** you drive the same verify step that hook drives, so only one of the two may be active. Step 8 has the details.
 
+## 0. The two rules to keep after a compaction
+1. **All code is written in this session.** Never hand a task to an agent to implement.
+2. **No build, test or type-check runs before every selected task is coded** (step 5). Running them after each task costs the user minutes per task.
+
+A compaction keeps only the start of this command. When the conversation was compacted, read this file again (Glob `**/ccf/commands/cook.md`), then resume from `PLAN.md`: any task still `todo` or `in-progress` means step 4, which then leads into step 5; all of them `in-review` means step 7.
+
 ## 0a. Style for user-facing text (applies to every step below that writes text for the user)
-**Scope boundary:** this rule governs the text you show the user (the wave list, the per-wave result, the stop-and-report message). It does NOT apply to the CCF repo's own source, which stays English per `.claude/rules/components.md` (never translate the repo itself). Marker words, section headings and identifiers stay verbatim in every language, because the verify step parses them.
+**Scope boundary:** this rule governs the text you show the user (the task order, the progress lines, the stop-and-report message). It does NOT apply to the CCF repo's own source, which stays English per `.claude/rules/components.md` (never translate the repo itself). Marker words, section headings and identifiers stay verbatim in every language, because the verify step parses them.
 - Write in the SAME language the user is using in this conversation; never mix two languages inside one sentence.
 - Keep identifiers verbatim (file names, function names, variable names, command names, field names, event names) — translating an identifier makes it wrong.
 - Translate a concept when the user's language has a natural equivalent; keep a difficult or ambiguous English term verbatim and add a short parenthetical explanation on first use.
@@ -28,108 +34,56 @@ You are running CCF `/ccf:cook`. You are the **wave orchestrator**: once `/ccf:p
 ## 1. Read the backlog
 Read `.claude/plan/PLAN.md` plus the relevant `.claude/plan/task-NNN-*.md` files. `PLAN.md` holds the CURRENT iteration; closed iterations live in `.claude/plan/ARCHIVE.md` and are never eligible. Select the `todo` and `in-progress` tasks; if `$ARGUMENTS` names a task range, restrict to it.
 
-Locate the CCF scripts once with Glob (`**/ccf/scripts/plan-waves.mjs`, and its siblings `plan-lint.mjs`, `worktree-preflight.mjs` and `integrate-wave.mjs` in the same directory), because `${CLAUDE_PLUGIN_ROOT}` is not reliable in a command body.
+## 2. Lint and order
+Locate `scripts/plan-lint.mjs` in the CCF plugin directory with Glob (`**/ccf/scripts/plan-lint.mjs`), because `${CLAUDE_PLUGIN_ROOT}` is not reliable in a command body. Run `node "<that path>" --tasks <selected ids, comma-separated>` from the project root. It is read-only and prints `findings` and `order`, the ids sorted so that every task comes after its `Depends on`, ties in `PLAN.md` order.
 
-## 2. Compute the waves
-First run `node "<scripts>/plan-lint.mjs" --tasks <selected ids, comma-separated>` from the project root. It is read-only and prints `findings` plus a `serial` flag. Show every finding. A `hotspot-collision` (two tasks that each edit one shared file such as README, CHANGELOG, `CLAUDE.md` or a lockfile) is the usual reason independent tasks end up as waves of one task each, so the run would never be parallel. When `serial` is `true`, or any finding is a `hotspot-collision`, `no-files` or `dependency-cycle`, ask once with `AskUserQuestion` whether to continue as planned (the waves below then run in that order) or to stop so the shared edits can be moved into one final task with `/ccf:plan`; never choose for the user, because the answer decides whether this run is parallel at all. If `AskUserQuestion` is unavailable, stop and say why. Other finding kinds are shown and do not stop the run.
+Show every finding. Stop on `dependency-cycle` or `no-task-file` and say what to fix with `/ccf:plan`, because such a task has no valid place in the order or nothing to implement from. Also stop when a selected task depends on a `todo`, `in-progress` or `blocked` task outside the selection, because its code does not exist yet; an `in-review` one is coded and fine. Other findings are shown and do not stop the run.
 
-Then run `node "<scripts>/plan-waves.mjs" --tasks <selected ids, comma-separated>` from the project root. It prints JSON: `waves` (each entry a list of `{ id, title, taskFile, worktree, branch }`), `edges` and `iteration`. Code decides every edge: a declared `Depends on`, a declared file clash after brace and glob expansion, a task with no `Files to touch`, an unparseable path, or two tasks on one hotspot class (lockfile, migration, shared config, `CLAUDE.md`, `.claude/rules/*`). Each of those puts the later task in a later wave, so missing or unreadable data always means "run after", never "run beside".
+**Mirror the order into the session task list.** Call `TaskList` first to reuse or clean entries an earlier run left, then `TaskCreate` one entry per task, plus one for the final verification.
+- The session list is EPHEMERAL. `.claude/plan/PLAN.md` stays the single source of truth across sessions, and only `/ccf:updatespec` may write `done` there.
+- `TaskCreate` / `TaskUpdate` / `TaskList` are NOT the `Task` spawn tool despite the shared prefix. If the harness does not expose them, say so in one line and track progress from `PLAN.md` alone. Never fall back to `TodoWrite`.
 
-- **Jev may only veto.** When `TYPESAFE_API_KEY` is set, add `--jev`, and say in one sentence that task ids, titles, `Files to touch` and criteria (no source code) go to `api.typesafe.ai`. Jev's `dependency`, `contract` and `shared-state` answers can only add edges, and a pair it leaves unanswered becomes an `unanswered` edge. A Jev "no" never removes an edge code found.
-- **Jev may route a small task inline, never the reverse.** When `TYPESAFE_API_KEY` is set, also add `--inline`, and say in one sentence that each eligible task's title, goal, `Files to touch` with their current line counts and criteria (no source code) go to `api.typesafe.ai`. Code first rules a task out (`Touches UI: yes`, no file list, more than 3 files, a brace or glob path); Jev then scores each remaining task, and only a score of 0.7 or more gives it `mode: "inline"`. Every other outcome (no key, an API error, a timeout, a payload over 80KB, a missing answer, a low score) leaves `mode: "worktree"`, the old behavior; `modeReason` says which. The split is advisory: you may still send an `inline` task to a worktree, never a `worktree` task inline.
-- A `worktree` or `branch` of `null` means the task id cannot name a branch (letters and digits only); a `worktree`-mode task with it cannot run, so stop and tell the user to rename it.
-- Show the waves, one line per wave, with each task's `mode`, and the edge that separates each later task.
+## 3. One confirmation
+Find the commands that build, type-check and test the WHOLE project: the task gates, `.claude/rules/testing.md`, `package.json` scripts. Then ask once with `AskUserQuestion` to confirm the task order and those final commands. Say that nothing is built or tested until every task is coded, and that nothing is committed. If the user already confirmed both in this conversation, or `AskUserQuestion` is unavailable, state them in one line and continue, because this run only edits the working tree.
 
-### 2b. Mirror the waves into the session task list
-Call **`TaskList`** first, since an earlier run may have left entries to reuse or clean rather than duplicate. Then **`TaskCreate`** one entry per selected task and use `addBlockedBy` via `TaskUpdate` to encode each edge, so the wave order is visible in the list and not only in this prompt.
+When `git status --porcelain` already lists changes that belong to no selected task, name them in the same question: they will sit in the diff `/ccf:check` reviews.
 
-- **The session task list is EPHEMERAL and is not the plan.** `.claude/plan/PLAN.md` stays the single source of truth across sessions. The session list runs `pending → in_progress → completed`, `PLAN.md` runs `todo → in-progress → in-review → done`; a merged task reaches `completed` in the list but only `in-review` in `PLAN.md`, because only `/ccf:updatespec` may write `done`.
-- **`TaskCreate` / `TaskUpdate` / `TaskList` are NOT the `Task` spawn tool** despite the shared prefix. If the harness does not expose them (`CLAUDE_CODE_ENABLE_TASKS=0`), skip this sub-step, say so in one line, and track progress from `PLAN.md` alone. Never fall back to `TodoWrite`.
+## 4. Code every task, one at a time, in order
+**Resuming:** the tasks `PLAN.md` marks `in-progress` were started by an earlier run. In step 2's order, the last of them may be half-written, so compare its task file with the diff of its files and finish it; the ones before it are coded.
 
-## 3. Preconditions and one confirmation
-1. **Git:** the project must be a git repository with git 2.38 or newer (`git --version`), because the preflight reads `git merge-tree --write-tree`. Otherwise stop and say why.
-2. **`.gitignore`:** make sure it lists `.claude/worktrees/`, adding the line with Edit if missing, so the agents' worktrees never show up as untracked files in the main checkout.
-3. **Claude Code build:** 2.1.302 or newer (`claude --version`), because 2.1.302 fixed worktree isolation with git 2.56 or newer (changelog); on an older build a worktree agent can fail to start, so say so and stop. Also check for a `.worktreeinclude` file at the project root: without it the agents start from a fresh checkout with no gitignored `.env` files, so their tests can fail for a reason unrelated to the task. Tell the user once and continue (`/ccf:init` writes the file from its template).
-4. **Test command:** find the command that runs the project's whole test suite (the task gates, `.claude/rules/testing.md`, `package.json` scripts). `integrate-wave.mjs` runs it after every merge.
-5. **Ask once with `AskUserQuestion`**, one call with two questions:
-   - Confirm the waves, the test command, and that this run commits on the current branch: one base snapshot now (only if the tree has changes), one `--no-ff` merge commit per worktree task, one commit per inline task, and one `PLAN.md` in-progress commit and one `PLAN.md` status commit per wave. Nothing is pushed. CCF commits only with the user's consent, and a worktree sees only committed files, so without the snapshot the agents would start without the plan.
-   - Which model the task agents run. Recommend the session's own model, since each agent implements a whole task with no one to ask; offer `sonnet` as the cheaper choice for small, well-specified tasks. Accept an alias only, never a dated model ID.
-   - If `AskUserQuestion` is unavailable, stop and tell the user: this run commits, so it cannot proceed on a default.
-6. After a yes, commit the base snapshot if needed (`git add -A && git commit -m "chore(plan): base snapshot for /ccf:cook"`), then record `BASE=$(git rev-parse HEAD)`.
+For each task:
+1. Write `in-progress` (a bare word) into its `PLAN.md` status cell when it reads `todo`. Never move a task backwards. `TaskUpdate` its entry to `in_progress`.
+2. Read the task file (goal, acceptance criteria, `Files to touch`, tests, gate), `CLAUDE.md` and `.claude/rules/*`, then the code it changes.
+3. Write the tests AND the code. When the task file records `discipline: on`, design the contract-level EP/BVA/decision-table matrix for the public signature first and write the tests from it. Each test must be able to fail: ask which wrong implementation it would catch, since you will not see it red before the code exists.
+4. **Build only what the acceptance criteria require:** no speculative abstraction, no refactor the task did not ask for. Change only the files under `Files to touch` plus their tests. When the code proves the list wrong, correct the list in the task file and tell the user in one line.
+5. Read your own diff for this task against its criteria and the coding rules, and fix what you find. Do NOT build, test or type-check here.
+6. `TaskUpdate` its entry to `completed` and go straight to the next task. The `PLAN.md` cell stays `in-progress` until step 5 is green.
 
-## 4. Run one wave
-Take the first wave that still has open tasks. `TaskUpdate` each of its entries to `in_progress`.
+Do not pause between tasks to ask whether to continue. Stop only for a decision that is the user's to make and that the task file, the spec and the code do not answer.
 
-Before any task of the wave starts, inline or worktree, write `in-progress` (a bare word) into the `PLAN.md` status cell of each wave task that reads `todo`. Leave a cell that already reads `in-progress`, `in-review`, `done` or `accepted` untouched, because starting a wave never moves a task backwards. If a cell changed, commit `PLAN.md` alone (`chore(plan): wave <n> in-progress`) and set `BASE=$(git rev-parse HEAD)`, because step 4d refuses a dirty tracked tree and an inline commit takes only its own files. Step 4e turns these cells into `in-review`; a task of a stopped wave stays `in-progress`, started but not merged.
+## 5. Verify once, after the last task
+Run the build, the type-check and the full test suite confirmed in step 3, one after another. Let all of them finish even when one fails, and collect EVERY failure before touching any code.
+- **Green** → step 6.
+- **Red** → fix all collected failures in this session, then run the same commands again. Fix the code, not the test: change a test only when it contradicts an acceptance criterion, and name that criterion.
+- **A failure whose cause you cannot name after reading the code it points at** → spawn `ccf-bug-tracer` via Task with `run_in_background: false`, giving it the failing command, its output and the task file path. A spawn may still return an async ack first, so wait for the completion notification before reading the report. It is read-only and returns the root cause; you write the fix. When the report opens with `PARTIAL:` or the harness says it stopped at its turn limit, continue it once with `SendMessage`; if it is still partial, treat the cause as unknown. Unrelated failures may be traced by several tracers at once.
+- **A fix round that does not lower the number of failures** → **STOP.** Count per command, and do not count tests that a build or type error had kept from running before. Leave every task `in-progress` and report the commands, the remaining failures and what you tried, because repeating the same guess only burns time.
 
-### 4a0. Inline tasks first, in this session
-Implement each `mode: "inline"` task of the wave yourself, one at a time, on the current branch, following the brief below from step 2 onward (no branch switch, no worktree). Commit only its `Files to touch` plus their tests with `git commit -m "<id>: <title>"`, so the tree is clean before step 4d. A red gate, or a change that turns out to need a file outside `Files to touch`, is a `RED:` for the wave: STOP as in step 4b. Wave members are proven independent, so the worktree agents need none of these commits. A wave with no `worktree`-mode task skips steps 4a to 4d.
+## 6. Record the result
+For each task that records `Touches UI: yes`, run the slice for real (start the app, exercise the changed screen) and fill `Runtime evidence` in its task file as `<command/step> -> <observed result>`, or verbatim `not run: <reason>` when you cannot. A passing test does not show that the screen works. A screen that misbehaves is a failure: go back to step 5 with it.
 
-### 4a. Spawn one agent per worktree task, all in ONE message
-Spawn one `Task` per `mode: "worktree"` task of the wave in a SINGLE message, so they run at the same time. Each call carries `subagent_type: "general-purpose"`, `isolation: "worktree"`, `run_in_background: false`, the model from step 3, and the brief below with the placeholders filled. `isolation: "worktree"` gives each agent its own checkout under `.claude/worktrees/`, so no two agents ever write the same working tree. `run_in_background: false` keeps you waiting for every report, since a background spawn returns an ack, not the result.
+Then write `in-review` (a bare word, never `done`) into the `PLAN.md` cell of every selected task.
 
-Do not tell the agents to call `EnterWorktree` or `ExitWorktree`. Observed on Claude Code 2.1.285: from a subagent, `EnterWorktree(name)` and `ExitWorktree` are refused ("it would mutate the parent session's process-wide working directory"), and after `EnterWorktree(path)` Bash refuses every command outside the agent's own isolation worktree. The harness-made worktree also starts from `origin/<default-branch>`, not from local HEAD, which is why the brief creates the task branch at an explicit base.
+## 7. A single `/ccf:check`, then `/ccf:updatespec`
+Run **`/ccf:check`** once over the whole run's diff (Skill tool). Tell it the final commands and their real output from step 5, so it does not repeat a run on unchanged code. One review over the finished backlog also sees defects that only appear once the tasks are combined.
+- **Any `FAIL:` or `PARTIAL:` anywhere → STOP, report to the user, and leave every task at `in-review`.** `PARTIAL:` means the review was cut off before it covered the whole diff, so its silence on the rest proves nothing.
+- **Clean** (no `FAIL:` finding and no `PARTIAL:` line) → invoke `/ccf:updatespec` to mark the tasks `done`.
+- When a Skill call fails or the tool is absent, tell the user explicitly which step could not be auto-invoked and the order to run by hand (`/ccf:check` → `/ccf:updatespec`).
 
-<agent-brief>
-You implement exactly ONE task of a CCF plan, inside the isolated git worktree that is your current working directory. Other agents implement other tasks in parallel in their own worktrees; the main session merges your branch after you finish.
-
-Task: {{ID}}, task file `{{TASK_FILE}}`. Branch: `{{BRANCH}}`. Base commit: `{{BASE}}`.
-
-1. Run `git switch -c {{BRANCH}} {{BASE}}`, then `git branch --show-current`. If it does not print `{{BRANCH}}`, stop and report `BLOCKED:`. Work only in this directory: do not `cd` elsewhere, do not switch branches again, do not call EnterWorktree or ExitWorktree.
-2. Read the task file (goal, acceptance criteria, `Files to touch`, the test to write first, the gate), `CLAUDE.md` and `.claude/rules/*`.
-3. If the task file records `discipline: on`, design the contract-level EP/BVA/decision-table matrix for the public signature first and write the tests from it.
-4. Write the failing test first and run it to confirm it is red.
-5. Implement the minimum that turns it green and meets the acceptance criteria. Build only what the criteria require: no speculative abstraction, no refactor the task did not ask for. Change only the files under `Files to touch` plus their tests; leave `PLAN.md`, other task files, `CLAUDE.md` and `.claude/rules/*` alone unless they are listed, because the merge gate rejects any other file.
-6. Run the gate command the task file names and read the real result. If the task file records `Touches UI: yes`, then run the slice for real (start the app, exercise the changed screen) and fill `Runtime evidence` in your OWN task file as `<command/step> -> <observed result>`, or verbatim `not run: <reason>` when you cannot run it. This is the one exception to leaving task files alone, because the preflight blocks the merge while that field is empty.
-7. On GREEN only: `git add` the changed files and `git commit -m "{{ID}}: {{TITLE}}"`. Never push, merge, rebase or reset.
-8. Reply with one first line, then the evidence:
-   - `GREEN: {{ID}} {{BRANCH}} <commit sha>`
-   - `RED: {{ID}} <failing test or criterion>`
-   - `BLOCKED: {{ID}} <what stopped you>`
-   Then the exact test command and its result, and the files you changed.
-</agent-brief>
-
-### 4b. Read the reports
-Wait until every agent of the wave has reported. A reply that is only an "Async agent launched" ack is not a report; wait for the completion notification instead of reading it as done.
-- **Any `RED:` or `BLOCKED:`, or a report without one of the three first lines** → **STOP the run.** Merge nothing from this wave, report each task's line to the user, and leave the worktrees in place so the work can be inspected. Leave those session entries `in_progress`, because a red task is unfinished work.
-- **All `GREEN:`** → continue.
-
-### 4c. Preflight gate (mandatory, read-only)
-Run `node "<scripts>/worktree-preflight.mjs" --branches <this wave's branches, comma-separated>`. It checks each branch's real changed files against its task's `Files to touch` plus tests, that no two branches changed the same file, that a `Touches UI: yes` task has a filled `Runtime evidence` (`missing-runtime-evidence` otherwise), and that `git merge-tree` finds no conflict against HEAD or between any pair. **`ready: false` → STOP**, report every entry of `problems`, and merge nothing. Never merge around a failed preflight; `integrate-wave.mjs` runs the same gate again itself and refuses too.
-
-### 4d. Merge and test the merged result
-Run `node "<scripts>/integrate-wave.mjs" --branches <same list> --test "<test command>" --apply`. It re-runs the preflight, merges each branch with `git merge --no-ff` in wave order, runs the whole test suite after EACH merge, and removes the worktree (`git worktree remove`, never `--force`) and branch (`git branch -d`) of every branch merged into a green HEAD, after a stopped run as well as after a clean one. The tests on the merged result are the only check that catches a semantic conflict, because `merge-tree` sees text only.
-- **`ok: false`** → **STOP.** Report `failed.branch`, `failed.stage` (`merge` or `test`) and the tail of `failed.output`. On a red test the script has already reset HEAD to the last green merge and cleaned the branches merged before it (`removed`); say which tasks are merged and which are not, and name the worktrees that stay (`git worktree list`) so the user knows what to inspect.
-- **`ok: true`** → report `merged` and `removed`, and anything listed under `kept` or `harnessKept` with its reason (a worktree or branch git refused to remove). The script has already deleted the merged `worktree-agent-*` branches (`git branch -d`, never `-D`) and run `git worktree prune`, so there is nothing left to sweep by hand.
-
-### 4e. Record the wave
-Write `in-review` (a bare word, never `done`) into the `PLAN.md` status cell of each merged or inline-committed task, `TaskUpdate` its entry to `completed`, and commit `PLAN.md` alone (`chore(plan): wave <n> in-review`). Then set `BASE=$(git rev-parse HEAD)` and return to step 4 for the next wave, so it starts from the merged result.
-
-## 5. Verify: a single `/ccf:check`
-Once every selected task is `in-review`, run **`/ccf:check`** once over the whole run's diff (Skill tool, or instruct the user to run it). A per-task review cannot see a defect that only appears once the waves are combined, so the review runs on the merged result.
-- **If it reports a `FAIL:` finding or a `PARTIAL:` line**, **STOP here** and report it to the user; do not run `/ccf:updatespec`. `PARTIAL:` means the review was cut off before it covered the whole diff, so its silence on the rest proves nothing.
-- **If the project opted into the test discipline** (`.claude/rules/testing.md` carries the "Test design discipline" block or `Matrix required: yes`, and the task files record `discipline: on`): `/ccf:check` itself confirms the contract-level matrix tests pass as part of its own step 5.
-- `/code-review` remains a good optional extra, not part of this mandatory chain.
-
-## 6. `/ccf:updatespec`
-**Only if** step 5 came back clean (no `FAIL:` finding and no `PARTIAL:` line), invoke `/ccf:updatespec` to mark the tasks `done`. **Any `FAIL:` or `PARTIAL:` anywhere → STOP, report to the user, and leave every task at `in-review`.**
-
-Then close the run with `git worktree list` and report every `.claude/worktrees/` entry still present with the task it belongs to, so a stopped wave's worktrees never pile up unnoticed.
-
-## 7. Fallback when Skill or SlashCommand is not exposed
-When a call for `/ccf:check` or `/ccf:updatespec` fails or the tool is absent, **tell the user explicitly** which step could not be auto-invoked, and hand them the order to run by hand (`/ccf:check` → `/ccf:updatespec`).
+`/code-review` remains a good optional extra, not part of this mandatory chain. Commit or push only when the user asks.
 
 ## 8. Relationship with `auto-verify.mjs`
-`/ccf:cook` and the opt-in `auto-verify.mjs` Stop hook drive the SAME verify step, so run one or the other:
-- When you use `/ccf:cook`, leave `--auto-verify` out of `hooks.json`, or the step gets driven twice.
-- When `/ccf:cook` DID run `/ccf:check` (step 5), the hook's `checkAlreadyRan` / `hasSpecCheckerSpawn` guard sees the `ccf-spec-checker` spawn in the transcript (spawned, not necessarily finished) and suppresses a redundant drive at Stop.
-- In the **manual-fallback branch** (step 7), no such spawn happened, so the hook re-driving the step at Stop is correct: it picks up exactly the work `/ccf:cook` could not finish.
+`/ccf:cook` and the opt-in `auto-verify.mjs` Stop hook drive the SAME verify step, so leave `--auto-verify` out of `hooks.json` when you use `/ccf:cook`. When step 7 did run `/ccf:check`, the hook sees the `ccf-spec-checker` spawn in the transcript and stays quiet. When step 7 could not invoke it, the hook driving the step at Stop is correct: it picks up exactly the work `/ccf:cook` could not finish.
 
-## 9. Context management
-Implementation happens in the agents' contexts, so this session carries only the wave list, the reports and the script output. Keep a run to one iteration's backlog anyway: a red wave stops the run, and a shorter queue stops earlier.
+A project may also carry the opt-in `test-gate` Stop hook from `/ccf:init`, which blocks a stop until tests ran. If it fires while you wait for the user in the middle of step 4, tell the user that it conflicts with rule 2 and let them decide; do not run the suite just to satisfy it.
 
-**Optional secondary stop condition:** if the official `/goal` command is available, the user may set `/goal all selected tasks are in-review`. A STOP in step 4 or 5 still ends the run, whatever the goal says.
-
-## Notes
-- Code is written by the step 4a agents, each inside its own `isolation: "worktree"` checkout, and by you only for a step 4a0 `inline` task. The CCF agents stay read-only (`ccf-codebase-analyzer`, `ccf-best-practice-researcher`, `ccf-spec-checker`, `ccf-scope-checker`, `ccf-spec-writer`); a task agent is the built-in `general-purpose` agent with the brief above.
-- A wave of one task runs the same way; there is no separate sequential path.
+**Optional:** if the official `/goal` command is available, the user may set `/goal all selected tasks are in-review`. A STOP in step 5 or 7 still ends the run, whatever the goal says.

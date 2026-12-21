@@ -3,8 +3,9 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { findInReviewTask, findActiveTask } from "../hooks/lib/plan.mjs";
-import { assessScope } from "../hooks/lib/scope-diff.mjs";
+import { findInReviewTasks, findActiveTask } from "../hooks/lib/plan.mjs";
+import { assertionBalance, assessScope, isTestPath } from "../hooks/lib/scope-diff.mjs";
+import { untrackedDiff } from "../hooks/lib/untracked.mjs";
 
 const done = (result = {}) => {
   console.log(JSON.stringify(result, null, 2));
@@ -17,7 +18,7 @@ const readFlagValue = (argv = [""], flag = "") => {
 };
 
 const git = (cwd = "", args = [""]) => {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8", shell: false, windowsHide: true });
+  const r = spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd, encoding: "utf8", shell: false, windowsHide: true });
   return { ok: !r.error && r.status === 0, stdout: String(r.stdout ?? ""), stderr: String(r.stderr ?? r.error?.message ?? "").trim() };
 };
 
@@ -28,13 +29,18 @@ const findBase = (dir = "", explicit = "") => {
   return candidates.find((ref) => git(dir, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).ok) ?? null;
 };
 
-const findTaskFile = (dir = "") => {
+const findTaskFiles = (dir = "") => {
   const planDir = join(dir, ".claude", "plan");
   const planFile = join(planDir, "PLAN.md");
-  const task = findInReviewTask(planFile) ?? findActiveTask(planFile);
-  if (!task || !existsSync(planDir)) return null;
-  const name = readdirSync(planDir).find((f) => f.startsWith(`task-${task.id}-`) && f.endsWith(".md"));
-  return name ? `.claude/plan/${name}` : null;
+  if (!existsSync(planDir)) return [];
+  const inReview = findInReviewTasks(planFile);
+  const active = findActiveTask(planFile);
+  const tasks = inReview.length > 0 ? inReview : active ? [active] : [];
+  const names = readdirSync(planDir);
+  return tasks.map((task) => ({
+    id: task.id,
+    name: names.find((f) => f.startsWith(`task-${task.id}-`) && f.endsWith(".md")),
+  }));
 };
 
 try {
@@ -48,7 +54,8 @@ try {
   const mergeBase = git(dir, ["merge-base", String(base), "HEAD"]);
   if (!mergeBase.ok) done({ ok: false, reason: "git-error", base, detail: mergeBase.stderr });
 
-  const committed = git(dir, ["diff", "--name-only", "--no-renames", lines(mergeBase.stdout)[0], "HEAD"]);
+  const forkPoint = lines(mergeBase.stdout)[0];
+  const committed = git(dir, ["diff", "--name-only", "--no-renames", forkPoint, "HEAD"]);
   const uncommitted = git(dir, ["diff", "--name-only", "--no-renames", "HEAD"]);
   const untracked = git(dir, ["ls-files", "--others", "--exclude-standard"]);
   if (!committed.ok || !uncommitted.ok || !untracked.ok) {
@@ -56,13 +63,22 @@ try {
   }
   const changed = [...new Set([...lines(committed.stdout), ...lines(uncommitted.stdout), ...lines(untracked.stdout)])];
 
-  const taskFile = readFlagValue(argv, "--task") ?? findTaskFile(dir);
-  if (!taskFile) done({ ok: false, reason: "no-task", base, changed });
-  const taskPath = join(dir, String(taskFile));
-  if (!existsSync(taskPath)) done({ ok: false, reason: "no-task", base, changed, taskFile });
+  const newTests = lines(untracked.stdout).filter(isTestPath);
+  const testFiles = changed.filter((file) => isTestPath(file) && !newTests.includes(file)).map((file) => `:(top,literal)${file}`);
+  const testDiff = testFiles.length ? git(dir, ["diff", "--no-renames", forkPoint, "--", ...testFiles]) : { ok: true, stdout: "", stderr: "" };
+  if (!testDiff.ok) done({ ok: false, reason: "git-error", base, changed, detail: testDiff.stderr });
+  const balance = assertionBalance(`${testDiff.stdout}\n${untrackedDiff(dir, newTests).diff}`);
+  const weakenedTests = balance.removed > balance.added ? balance : null;
 
-  const scope = assessScope({ changed, taskText: readFileSync(taskPath, "utf8"), taskFile: String(taskFile) });
-  done({ ok: true, base, taskFile, changed, ...scope });
+  const explicit = readFlagValue(argv, "--task");
+  const found = explicit ? [{ id: explicit, name: explicit }] : findTaskFiles(dir);
+  const missing = found.filter((t) => !t.name).map((t) => t.id);
+  if (missing.length) done({ ok: false, reason: "no-task-file", base, changed, weakenedTests, missing });
+  const taskFiles = found.map((t) => (explicit ? String(explicit) : `.claude/plan/${t.name}`));
+  if (taskFiles.length === 0 || taskFiles.some((f) => !existsSync(join(dir, f)))) done({ ok: false, reason: "no-task", base, changed, weakenedTests, taskFiles });
+
+  const tasks = taskFiles.map((file) => ({ file, text: readFileSync(join(dir, file), "utf8") }));
+  done({ ok: true, base, taskFiles, changed, ...assessScope({ changed, tasks }), weakenedTests });
 } catch (error) {
   done({ ok: false, reason: "error", detail: String(error instanceof Error ? error.message : error) });
 }

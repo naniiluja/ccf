@@ -6,40 +6,38 @@ const T = (id, extra = {}) => ({
   id, title: `task ${id}`, taskFile: `task-${id}-x.md`, files: [`src/${id}.js`], criteria: [`${id} works`], dependsOn: [], ...extra,
 });
 const kinds = (r) => r.findings.map((f) => f.kind).sort();
+const order = (tasks) => lintPlan({ tasks, knownIds: tasks.map((t) => t.id) }).order;
 
-test("lintPlan: independent, complete tasks give no finding and one wave", () => {
-  const r = lintPlan({ tasks: [T("1"), T("2"), T("3")], knownIds: ["1", "2", "3"] });
+test("lintPlan: independent, complete tasks give no finding and keep the PLAN.md order", () => {
+  const r = lintPlan({ tasks: [T("3"), T("1"), T("2")], knownIds: ["1", "2", "3"] });
   assert.deepEqual(r.findings, []);
-  assert.equal(r.waveCount, 1);
-  assert.equal(r.serial, false);
+  assert.deepEqual(r.order, ["3", "1", "2"]);
 });
 
-test("lintPlan: three tasks that each carry README.md collide on shared-spec and serialise into three waves", () => {
+test("lintPlan: tasks that each edit README.md are no finding, because one session writes them in turn", () => {
   const tasks = ["1", "2", "3"].map((id) => T(id, { files: [`src/${id}.js`, "README.md"] }));
-  const r = lintPlan({ tasks, knownIds: ["1", "2", "3"] });
-  assert.deepEqual(kinds(r), ["hotspot-collision"]);
-  assert.equal(r.findings[0].hotspot, "shared-spec");
-  assert.deepEqual(r.findings[0].tasks, ["1", "2", "3"]);
-  assert.equal(r.waveCount, 3);
-  assert.equal(r.serial, true);
-  assert.match(r.findings[0].advice, /one final task/);
+  assert.deepEqual(lintPlan({ tasks, knownIds: ["1", "2", "3"] }).findings, []);
 });
 
-test("lintPlan: different shared-spec files still collide, because the hotspot is the class", () => {
-  const r = lintPlan({ tasks: [T("1", { files: ["CLAUDE.md"] }), T("2", { files: [".claude/rules/tooling.md"] })], knownIds: ["1", "2"] });
-  assert.deepEqual(kinds(r), ["hotspot-collision"]);
+test("order: a chain written backwards runs predecessors first", () => {
+  assert.deepEqual(order([T("3", { dependsOn: ["2"] }), T("2", { dependsOn: ["1"] }), T("1")]), ["1", "2", "3"]);
 });
 
-test("lintPlan: a final sync task that depends on the others is the intended shape, not a collision", () => {
-  const tasks = [T("1"), T("2"), T("3", { files: ["README.md", "CHANGELOG.md"], dependsOn: ["1", "2"] })];
-  const r = lintPlan({ tasks, knownIds: ["1", "2", "3"] });
-  assert.deepEqual(r.findings, []);
-  assert.equal(r.waveCount, 2);
+test("order: a diamond runs both branches before the join, ties in PLAN.md order", () => {
+  const tasks = [T("4", { dependsOn: ["2", "3"] }), T("1"), T("3", { dependsOn: ["1"] }), T("2", { dependsOn: ["1"] })];
+  assert.deepEqual(order(tasks), ["1", "3", "2", "4"]);
 });
 
-test("lintPlan: two tasks on one hotspot are fine when a declared dependency already orders them", () => {
-  const tasks = [T("1", { files: ["README.md"] }), T("2", { files: ["README.md"], dependsOn: ["1"] })];
-  assert.deepEqual(lintPlan({ tasks, knownIds: ["1", "2"] }).findings, []);
+test("order: a predecessor outside the open tasks does not hold a task back", () => {
+  assert.deepEqual(order([T("2", { dependsOn: ["050"] })]), ["2"]);
+});
+
+test("lintPlan: a cycle is reported once, and its tasks and dependents are left out of the order", () => {
+  const tasks = [T("1", { dependsOn: ["2"] }), T("2", { dependsOn: ["1"] }), T("3", { dependsOn: ["2"] }), T("4")];
+  const r = lintPlan({ tasks, knownIds: ["1", "2", "3", "4"] });
+  assert.deepEqual(kinds(r), ["dependency-cycle"]);
+  assert.deepEqual(r.findings[0].tasks, ["1", "2"]);
+  assert.deepEqual(r.order, ["4"]);
 });
 
 test("lintPlan: no files, no criteria, no task file are findings per task", () => {
@@ -52,15 +50,10 @@ test("lintPlan: a Depends on id that is no known task is unknown-dependency; a k
   assert.deepEqual(r.findings.map((f) => `${f.kind}:${f.id}:${f.dependsOn}`), ["unknown-dependency:1:999"]);
 });
 
-test("lintPlan: a dependency cycle among open tasks is reported once", () => {
-  const r = lintPlan({ tasks: [T("1", { dependsOn: ["2"] }), T("2", { dependsOn: ["1"] })], knownIds: ["1", "2"] });
-  assert.deepEqual(kinds(r), ["dependency-cycle"]);
-  assert.deepEqual(r.findings[0].tasks, ["1", "2"]);
-});
-
 test("lintPlan: garbage input never throws", () => {
   for (const g of [undefined, null, 5, {}, { tasks: "x" }, { tasks: [null, 5, {}] }]) {
     const r = lintPlan(g);
     assert.ok(Array.isArray(r.findings));
+    assert.ok(Array.isArray(r.order));
   }
 });

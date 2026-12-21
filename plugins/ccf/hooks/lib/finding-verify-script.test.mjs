@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -161,6 +161,38 @@ test("jev-verify-findings: unknown base ref or no git repo → reason no-diff, e
     assert.equal(nogit.status, 0);
     assert.equal(JSON.parse(nogit.stdout).reason, "no-diff");
     assert.equal(fake.requests.length, 0);
+  } finally {
+    await fake.close();
+  }
+});
+
+test("jev-verify-findings: uncommitted edits and untracked files are part of the reviewed diff", async () => {
+  const fake = await startFake("ok");
+  try {
+    const dir = makeRepo();
+    writeFileSync(join(dir, "src", "a.js"), "console.log('uncommitted-edit');\n");
+    writeFileSync(join(dir, "src", "new.js"), "export const untrackedFile = 1;\n");
+    const r = await run(dir, REPORT, { TYPESAFE_API_KEY: KEY, CCF_JEV_URL: fake.url });
+    assert.equal(JSON.parse(r.stdout).ok, true);
+    assert.match(fake.requests[0].body.state.diff, /uncommitted-edit/);
+    assert.match(fake.requests[0].body.state.diff, /untrackedFile/);
+  } finally {
+    await fake.close();
+  }
+});
+
+test("jev-verify-findings: a non-ASCII file is read, an unreadable one is named, and the findings survive", async () => {
+  const fake = await startFake("ok");
+  try {
+    const dir = makeRepo();
+    writeFileSync(join(dir, "src", "mới.js"), "export const accented = 1;\n");
+    symlinkSync(join(dir, "nowhere"), join(dir, "src", "broken.js"));
+    const r = await run(dir, REPORT, { TYPESAFE_API_KEY: KEY, CCF_JEV_URL: fake.url });
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.ok, true);
+    assert.equal(out.findings.length, 2);
+    assert.deepEqual(out.unreadable, ["src/broken.js"]);
+    assert.match(fake.requests[0].body.state.diff, /accented/);
   } finally {
     await fake.close();
   }

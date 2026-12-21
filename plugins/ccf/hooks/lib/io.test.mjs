@@ -118,11 +118,15 @@ function writePlanWithOpenTask(dir) {
 }
 
 // =================================================================================================
-// 1. plan-mode-guard.mjs → blockUserPrompt (the only UserPromptSubmit hook that blocks)
+// 1. plan-mode-guard.mjs → blockUserPrompt (UserPromptExpansion, matcher ccf:plan)
 // =================================================================================================
 
 test("plan-mode-guard: /ccf:plan outside plan mode → blockUserPrompt (stderr + exit 2)", () => {
   const { stdout, stderr, status } = runHook("plan-mode-guard.mjs", {
+    hook_event_name: "UserPromptExpansion",
+    expansion_type: "slash_command",
+    command_name: "ccf:plan",
+    command_args: "add a feature",
     prompt: "/ccf:plan add a feature",
     permission_mode: "default",
   });
@@ -130,6 +134,18 @@ test("plan-mode-guard: /ccf:plan outside plan mode → blockUserPrompt (stderr +
   assert.equal(status, 2);
   assert.ok(stderr.length > 0, "stderr must carry the blocking reason");
   assert.equal(stdout, "");
+});
+
+test("plan-mode-guard: plan mode, another command, a prose mention and an empty payload all pass", () => {
+  for (const payload of [
+    { command_name: "ccf:plan", permission_mode: "plan" },
+    { command_name: "ccf:check", permission_mode: "default" },
+    { prompt: "explain what /ccf:plan does", permission_mode: "default" },
+    {},
+  ]) {
+    const { stdout, stderr, status } = runHook("plan-mode-guard.mjs", payload);
+    assert.deepEqual({ stdout, stderr, status }, { stdout: "", stderr: "", status: 0 }, JSON.stringify(payload));
+  }
 });
 
 // =================================================================================================
@@ -168,7 +184,7 @@ test("session-start (source=startup): CCF-managed project → emitContext non-em
 
 const SESSION_START_BASE =
   "<ccf>This project follows the CCF (Claude Context First) workflow: context-first, spec-driven, " +
-  "parallel by waves (independent tasks run at once, each in its own isolated worktree; linked tasks wait). " +
+  "all code written in the main session (agents only analyze, trace bugs and review), built and tested once after the last task. " +
   "Ground every design decision in Context7 + Microsoft Learn. Keep CLAUDE.md/.claude always fresh.";
 
 function pendingProject(content) {
@@ -438,6 +454,23 @@ test("auto-verify --auto-verify: in-review task + edited code + no review yet (t
   // Exact key-set: blockStop's contract is EXACTLY decision+reason+systemMessage (io.mjs's own
   // JSDoc pins this shape) — catches a future change that silently adds/drops a field.
   assert.deepEqual(Object.keys(parsed).sort(), ["decision", "reason", "systemMessage"]);
+});
+
+test("Stop hooks stay silent while a subagent runs, and act again once it is done", () => {
+  const dir = makeTmpProject();
+  mkdirSync(join(dir, ".claude", "rules"), { recursive: true });
+  writePlanWithOpenTask(dir);
+  const task = { id: "a1", type: "subagent", description: "review", agent_type: "ccf:ccf-spec-checker" };
+  for (const [hook, writeEvidence, flags] of [
+    ["updatespec-nudge.mjs", transcriptD_gitCommit, []],
+    ["auto-verify.mjs", transcriptC_editedCodeNoReview, ["--auto-verify"]],
+  ]) {
+    const payload = { cwd: dir, transcript_path: writeEvidence(dir), stop_hook_active: false };
+    const running = runHook(hook, { ...payload, background_tasks: [{ ...task, status: "running" }] }, flags);
+    assert.deepEqual([running.status, running.stdout], [0, ""], hook);
+    const finished = runHook(hook, { ...payload, background_tasks: [{ ...task, status: "completed" }] }, flags);
+    assert.notEqual(finished.stdout, "", hook);
+  }
 });
 
 // =================================================================================================

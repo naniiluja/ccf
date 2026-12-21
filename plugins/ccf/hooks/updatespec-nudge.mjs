@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// CCF Stop nudge — Stop event, PURELY ADVISORY (never blocks).
-// Composes FIVE INDEPENDENT advisories into the single non-blocking Stop channel:
+// CCF Stop nudge — Stop event, advisory in the shipped single-channel setup.
+// Composes FIVE INDEPENDENT advisories into the single Stop channel:
 //   (A) verify-work     : this SESSION edited code but ran no test command (session transcript evidence).
 //   (B) updatespec      : code changed more recently than the spec (cross-history staleness, freshness.mjs).
 //   (C) plan-status-sync: this SESSION ran `git commit` but PLAN.md still has tasks not 'done'.
@@ -20,6 +20,7 @@ import { readStdinJson, emitSystemMessage, emitStopAdvisory, RELAY_IN_USER_LANGU
 import { specsOlderThanCode } from "./lib/freshness.mjs";
 import { needsVerifyNudge, readTranscriptSignals } from "./lib/verify-trace.mjs";
 import { findNonDoneTasks } from "./lib/plan.mjs";
+import { hasRunningSubagent } from "./lib/verify-chain.mjs";
 import { committedThisSession } from "./lib/git-trace.mjs";
 import { findRetirableIterationsIn, findPrunableTaskFilesIn } from "./lib/archive.mjs";
 
@@ -30,6 +31,10 @@ const input = await readStdinJson();
 
 // Avoid loops: if this Stop was triggered by a previous Stop hook, bail out.
 if (input.stop_hook_active) {
+  process.exit(0);
+}
+
+if (hasRunningSubagent(input.background_tasks ?? [])) {
   process.exit(0);
 }
 

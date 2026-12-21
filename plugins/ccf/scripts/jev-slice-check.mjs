@@ -28,7 +28,7 @@ const PARALLEL_NOTE =
   "on 13 declared dependencies + 60 sampled non-dependencies from archived ccf tasks " +
   "(scripts/jev-backtest.mjs): recall 92.3% (12/13, one near-miss at p=0.29 vs 0.30 threshold), " +
   "false-positive rate 65-70%, unanswered 0%. Below the 95% bar from task 064, so Jev stays an advisory " +
-  "signal: a candidate is not proof of independence, re-check the real diffs with worktree-preflight before merging.";
+  "signal: a candidate is not proof of independence.";
 
 /** @param {Record<string, any>} obj */
 function done(obj) {

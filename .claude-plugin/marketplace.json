@@ -9,8 +9,8 @@
     {
       "name": "ccf",
       "source": "./plugins/ccf",
-      "description": "Context-first, spec-driven, wave-parallel dev workflow with Context7 + Microsoft Learn grounding.",
-      "version": "0.25.0",
+      "description": "Context-first, spec-driven dev workflow with Context7 + Microsoft Learn grounding.",
+      "version": "0.26.0",
       "category": "workflow",
       "homepage": "https://github.com/naniiluja/ccf",
       "strict": true

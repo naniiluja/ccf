@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { shouldDriveVerify, buildVerifyReason, readDisciplineOn } from "./verify-chain.mjs";
+import { hasRunningSubagent, shouldDriveVerify, buildVerifyReason, readDisciplineOn } from "./verify-chain.mjs";
 
 // All five inputs true → the only combination that drives the verify chain.
 const ALL_ON = {
@@ -148,4 +148,15 @@ test("readDisciplineOn: missing testing.md → false, never throws", () => {
 test("readDisciplineOn: garbage rulesDir → false, never throws", () => {
   assert.equal(readDisciplineOn(undefined), false);
   assert.equal(readDisciplineOn(123), false);
+});
+
+test("hasRunningSubagent: only a running subagent counts", () => {
+  assert.equal(hasRunningSubagent([{ type: "shell", status: "running" }, { type: "subagent", status: "running" }]), true);
+  assert.equal(hasRunningSubagent([{ type: "subagent", status: "completed" }]), false);
+  assert.equal(hasRunningSubagent([{ type: "shell", status: "running" }]), false);
+  assert.equal(hasRunningSubagent([]), false);
+});
+
+test("hasRunningSubagent: garbage input → false, never throws", () => {
+  for (const g of [undefined, null, 5, "x", {}, [null, 5, {}]]) assert.equal(hasRunningSubagent(g), false);
 });

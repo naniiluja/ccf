@@ -8,9 +8,9 @@ model: opus
 You are running CCF `/ccf:updatespec`. Distill this session's lessons into **two places** — the project spec (`.claude/`) and Claude Code's system memory — so future sessions start with fresh context and repeat fewer mistakes.
 
 > **Why two places, and what goes where:**
-> - **Spec** (`CLAUDE.md` + `.claude/rules/`) is loaded as a *user message* tagged "may not be relevant", so it carries lower weight. It suits **project rules**: conventions, architecture, tech stack, tooling.
-> - **Memory** (`~/.claude/projects/<path>/memory/`) is loaded into the *system prompt* and is not down-weighted, so Claude follows it more strongly. It suits **anti-mistake feedback** and **user preferences** across sessions.
-> - **No duplication:** anything already in `CLAUDE.md` stays there. When a rule in `CLAUDE.md` keeps getting forgotten, write a `feedback` memory that reinforces it and states why, instead of copying its content.
+> - **Spec** (`CLAUDE.md` + `.claude/rules/`) holds the instructions Claude must follow in this repo: conventions, architecture, tech stack, tooling, and every STRICT rule.
+> - **Memory** (`~/.claude/projects/<path>/memory/`) is background context: since Claude Code 2.1.348 `MEMORY.md` is no longer presented as instructions to follow exactly (changelog). It suits **lessons learned** and **user preferences** across sessions.
+> - **No duplication:** anything already in `CLAUDE.md` stays there. When a rule in `CLAUDE.md` keeps getting forgotten, make that rule shorter, more specific and easier to find in the spec, because a memory cannot enforce it.
 
 ## 0a. Style for user-facing text (applies to every step below that writes text for the user)
 **Scope boundary:** this rule governs CCF-generated text meant for the human reader (the diff explanation, the "why" line, the plan and task sync notes shown to the user). It does NOT apply to the CCF repo's own source, which stays English per `.claude/rules/components.md` (never translate the repo itself).
@@ -35,7 +35,7 @@ Before step 1, run `node "<plugin-root>/scripts/spec-budget.mjs" --dir <project 
 ### 1. Reflect & classify
 Review this session for lessons, then classify each as **spec** or **memory**:
 - → **Spec**: project conventions and patterns, architecture, tech stack, new tooling — anything derivable from the code or belonging to the repo.
-- → **Memory (`feedback`)** — the strongest, most-followed memory type: mistakes you (Claude) made plus their fixes, AND correct approaches the user confirmed. Record both: a losses-only memory makes future sessions timid, so logging the wins keeps confidence calibrated.
+- → **Memory (`feedback`)**: mistakes you (Claude) made plus their fixes, AND correct approaches the user confirmed. Record both: a losses-only memory makes future sessions timid, so logging the wins keeps confidence calibrated.
 - → **Memory (`user`)**: preferences, habits and working style the user expressed (e.g. "always use X", "don't refactor unprompted").
 - → **Memory (`project`)**: project constraints not derivable from code or git (deadlines, freezes). Convert relative dates to absolute ones.
 - Keep out of memory anything derivable from code, git history, or already in `CLAUDE.md`, and transient task progress — the latter belongs in the plan.

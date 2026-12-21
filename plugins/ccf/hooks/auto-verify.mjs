@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readStdinJson, blockStop } from "./lib/io.mjs";
-import { shouldDriveVerify, buildVerifyReason, readDisciplineOn } from "./lib/verify-chain.mjs";
+import { shouldDriveVerify, buildVerifyReason, readDisciplineOn, hasRunningSubagent } from "./lib/verify-chain.mjs";
 import { findActiveTask } from "./lib/plan.mjs";
 import { readTranscriptSignals } from "./lib/verify-trace.mjs";
 import { hasSpecCheckerSpawn, parseJsonl } from "./lib/review-trace.mjs";
@@ -24,6 +24,7 @@ try {
   if (!enabled) process.exit(0);
 
   const input = await readStdinJson();
+  if (hasRunningSubagent(input.background_tasks ?? [])) process.exit(0);
   const cwd = String(input.cwd ?? process.cwd());
   const rulesDir = join(cwd, ".claude", "rules");
   // Only act in a CCF-managed project (one with .claude/rules).

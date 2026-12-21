@@ -18,12 +18,13 @@ A catalog of this project's tools, with **when to use** each, so future-session 
 <!-- Each skill: name — WHEN TO USE — example trigger -->
 
 ## Subagents (CCF)
-Every CCF subagent is READ-ONLY: discovery, review or best-practice grounding, never coding. Code is written either directly in the main session (a single task after /ccf:plan) or by /ccf:cook's task agents, one per task of a wave, each in its own worktree created with `isolation: "worktree"`; a writer never runs in the main checkout.
+Every CCF subagent is READ-ONLY: discovery, review or best-practice grounding, never coding. All code is written in the main session, by hand after /ccf:plan or by /ccf:cook over the whole backlog.
 - **ccf-codebase-analyzer** — map or scope the codebase. **Use when:** onboarding (/ccf:init) or before planning a change (/ccf:plan).
+- **ccf-bug-tracer** — find the root cause of one failure, with evidence. **Use when:** a build or test failure has a cause you cannot name after reading the code it points at.
 - **ccf-spec-checker** — review conformance/SOLID. **Use when:** /ccf:check.
 - **ccf-best-practice-researcher** — fetch best practices. **Use when:** grounding a decision.
 
 ## System memory vs Spec (WHEN TO write where)
-- **Spec** (this file + other rules): project rules that are derivable / belong to the repo. Lower weight (user message).
-- **Memory** (`~/.claude/projects/<path>/memory/`): `feedback` anti-mistakes + `user` preferences. Higher weight (system prompt) → Claude repeats fewer mistakes. Updated via `/ccf:updatespec`. **Do not duplicate** CLAUDE.md content.
-- **MEMORY.md is a pure index** — only its first **200 lines or 25KB** (whichever first) load per session, so keep it lean (curate when near). The strongest tier is `feedback` (record wins + losses, with a mandatory `Why`).
+- **Spec** (this file + other rules): the instructions to follow in this repo, every strict rule included.
+- **Memory** (`~/.claude/projects/<path>/memory/`): `feedback` anti-mistakes + `user` preferences. Background context, not instructions (Claude Code 2.1.348), so a rule that must hold belongs in the spec. Updated via `/ccf:updatespec`. **Do not duplicate** CLAUDE.md content.
+- **MEMORY.md is a pure index** — only its first **200 lines or 25KB** (whichever first) load per session, so keep it lean (curate when near). Record both wins and losses as `feedback`, with a mandatory `Why`.

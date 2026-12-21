@@ -1,9 +1,10 @@
 # Testing (verification-first)
 
-Philosophy: **write a failing test FIRST** before implementing/fixing — this is the single highest-leverage thing to let Claude verify its own work.
+Philosophy: **every task ships with a test that can fail**, because that is what lets Claude verify its own work.
 
 ## Rules
-- Each task: write a test reproducing the acceptance criteria (red) → implement → test green.
+- Backlog run (`/ccf:cook`): write the tests together with each task's code, then build, type-check and run the full suite ONCE after the last task. Do not run them between tasks.
+- Single task: write a test reproducing the acceptance criteria (red) → implement → test green.
 - Bug fix: write a test reproducing the bug (red) first, then fix.
 - A task's acceptance criteria = concrete tests, not vague descriptions.
 

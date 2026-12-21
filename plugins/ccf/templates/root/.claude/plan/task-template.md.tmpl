@@ -1,12 +1,12 @@
 # Task {{NNN}} — {{TITLE}}
 
 - **Vertical slice:** {{LAYERS}}    <!-- the layers this slice crosses end-to-end, e.g. DB + service + UI -->
-- **Depends on:** {{PREDECESSOR}}   <!-- every task whose result this one needs, comma-separated, or — ; /ccf:cook runs unlinked tasks in parallel -->
+- **Depends on:** {{PREDECESSOR}}   <!-- every task whose result this one needs, comma-separated, or — ; /ccf:cook codes a task after every task listed here -->
 - **Spec refs:** {{SPEC_REFS}}      <!-- links to related rules/requirements -->
 - **MCP to use:** {{MCP}}           <!-- e.g. supabase, or "none" -->
-- **Gate (must be GREEN before the next slice):** {{GATE}}  <!-- which test types: unit always; integration when crossing a boundary; e2e for the user-visible path -->
+- **Gate (must be GREEN in the final run):** {{GATE}}  <!-- which test types: unit always; integration when crossing a boundary; e2e for the user-visible path -->
 - **Touches UI:** {{TOUCHES_UI}}    <!-- yes when the slice changes anything a user sees or clicks, else no -->
-- **Runtime evidence:**             <!-- the implementer fills this after the gate: `<command/step> -> <observed result>`, or verbatim `not run: <reason>`; empty on a UI task blocks the merge -->
+- **Runtime evidence:**             <!-- the implementer fills this after the final run: `<command/step> -> <observed result>`, or verbatim `not run: <reason>`; empty on a UI task is a FAIL: in /ccf:check -->
 
 ## Goal (one sentence)
 {{GOAL}}
@@ -15,16 +15,16 @@
 - [ ] {{CRITERION_1}}
 - [ ] {{CRITERION_2}}
 
-## Test first (write before implementing)
+## Tests (written with the code)
 {{FAILING_TESTS}}
 
 ## Files to touch
 - {{PATH}} — {{WHAT}}
 
 ## Steps (thin end-to-end slice)
-1. Write the failing test (cover the slice's user-visible behavior, not just one layer)
+1. Write the test (cover the slice's user-visible behavior, not just one layer); it must be able to fail
 2. Implement minimally across the layers the slice touches
-3. Run the test / verify actual output — the gate above must be GREEN, then mark the task `in-review` (NOT `done`)
+3. Backlog run (`/ccf:cook`): go to the next task; build and test once after the last one. Single task: run the gate now. Mark `in-review` (NOT `done`) only when it is GREEN
 4. `/ccf:check` → `/ccf:updatespec` — `done` is set ONLY here, after the review passes
 
 ## Notes / best-practice sources

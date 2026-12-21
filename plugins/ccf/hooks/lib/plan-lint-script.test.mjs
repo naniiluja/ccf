@@ -31,15 +31,14 @@ function run(dir, extra = []) {
   return { status: r.status, out: JSON.parse(r.stdout || "{}") };
 }
 
-test("plan-lint script: serial backlog on README.md is reported, nothing is written, exit 0", () => {
-  const dir = project([1, 2, 3].map((n) => ({ id: String(n), files: [`src/${n}.js`, "README.md"] })));
+test("plan-lint script: prints the execution order from Depends on, writes nothing, exit 0", () => {
+  const dir = project([{ id: "1", dependsOn: "2" }, { id: "2", files: ["src/2.js", "README.md"] }, { id: "3", files: ["src/3.js", "README.md"] }]);
   const before = readdirSync(join(dir, ".claude", "plan")).join();
   const r = run(dir);
   assert.equal(r.status, 0);
   assert.equal(r.out.ok, true);
-  assert.deepEqual(r.out.findings.map((f) => f.kind), ["hotspot-collision"]);
-  assert.equal(r.out.waveCount, 3);
-  assert.equal(r.out.serial, true);
+  assert.deepEqual(r.out.findings, []);
+  assert.deepEqual(r.out.order, ["2", "1", "3"]);
   assert.equal(readdirSync(join(dir, ".claude", "plan")).join(), before);
 });
 

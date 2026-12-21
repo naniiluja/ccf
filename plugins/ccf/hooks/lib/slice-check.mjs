@@ -5,8 +5,7 @@
 // shared spec); those pairs are never asked. Jev only judges what needs reading (does B need A's result,
 // do both change one contract or one piece of shared state, is this task too small to stand alone).
 // FAIL-CLOSED: Jev may only ADD an edge. A pair whose answers are missing, malformed or lost with a failed
-// batch is an `unanswered` edge, because a wrong "independent" can let two tasks run in parallel while a
-// wrong "dependent" only costs parallelism (task 064, section 2c).
+// batch is an `unanswered` edge.
 // Everything is pure and defensive so it is unit-testable and never throws.
 
 import { DEFAULT_THRESHOLD, noulValue } from "./completion-evidence.mjs";
@@ -15,8 +14,7 @@ import { DEFAULT_THRESHOLD, noulValue } from "./completion-evidence.mjs";
 export const DEFAULT_BATCH_SIZE = 100;
 
 /**
- * P(yes) at or above which a Jev pair answer becomes an edge. Lower than the 0.5 fragment threshold on
- * purpose: missing a real dependency costs a broken merge, flagging a false one costs only parallelism.
+ * P(yes) at or above which a Jev pair answer becomes an edge.
  * Not backtested yet (task 064 step 2), so treat the value as a conservative default, not a measurement.
  */
 export const EDGE_THRESHOLD = 0.3;
@@ -126,11 +124,6 @@ function splitTokens(line) {
     } else cur += ch;
   }
   if (depth > 0) {
-    // Unclosed brace: keep the token up to the first whitespace after the brace as the unparseable
-    // marker, and re-read the rest of the line from there, so trailing prose cannot swallow it or a
-    // later path. The re-read also yields the group's interior words (`b.mjs` from `src/{a b.mjs`) as
-    // paths: harmless here (one more clash), and worktree-preflight blocks the task on
-    // `unparseable-declared` anyway, so such a token can never widen a scope.
     const ws = line.slice(openAt).search(/\s/);
     if (ws < 0) out.push(line.slice(start).trim());
     else {
@@ -165,7 +158,7 @@ export function extractFiles(text) {
     const cleaned = line.replace(/\([^)]*\)/g, " ").replace(/`/g, " ").replace(/^\s*[-*]\s+/, "");
     for (const raw of splitTokens(cleaned)) {
       const tok = raw.trim().replace(/[.,;:]+$/, "");
-      if (!tok || !/^[\w@./\\{},*?-]+$/.test(tok)) continue;
+      if (!tok || !/^[\p{L}\p{M}\p{N}_@./\\{},*?-]+$/u.test(tok)) continue;
       if (!/[/\\]/.test(tok) && !/\.\w{1,6}\}?$/.test(tok)) continue;
       for (const p of expandBraces(tok) ?? [tok]) {
         const norm = normPath(p);

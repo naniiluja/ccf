@@ -64,7 +64,7 @@ test("step 5 sets Touches UI and leaves Runtime evidence to the implementer (083
   const step5 = SKILL.slice(SKILL.indexOf("## 5."), SKILL.indexOf("### 5b"));
   assert.match(step5, /\*\*Set `Touches UI`\*\* to `yes`/);
   assert.match(step5, /leave `Runtime evidence` empty/);
-  assert.match(step5, /`missing-runtime-evidence`/);
+  assert.match(step5, /`\/ccf:check` fails the task until/);
 });
 
 test("description still leads with Use when", () => {
@@ -76,12 +76,12 @@ test("run_in_background: false appears on exactly 2 lines", () => {
   assert.equal(SKILL.split("\n").filter((l) => l.includes("run_in_background: false")).length, 2);
 });
 
-test("step 4 sends shared-file edits to one final task and step 5 runs plan-lint (092)", () => {
+test("steps 4 to 6: order comes from Depends on, one final run, and no agent writes code", () => {
   const step4 = SKILL.slice(SKILL.indexOf("## 4."), SKILL.indexOf("## 5."));
-  assert.match(step4, /Give all of them to ONE final task that `Depends on` the feature tasks/);
-  assert.match(step4, /N tasks into N waves of one/);
+  assert.match(step4, /the order is computed from the declarations/);
   const step5 = SKILL.slice(SKILL.indexOf("## 5."), SKILL.indexOf("### 5b"));
+  assert.match(step5, /checklist of ONE final run/);
   assert.match(step5, /plan-lint\.mjs/);
-  assert.match(step5, /`hotspot-collision`/);
-  assert.ok(existsSync(join(ROOT, "plugins", "ccf", "scripts", "plan-lint.mjs")));
+  assert.match(SKILL.slice(SKILL.indexOf("## 6."), SKILL.indexOf("## 7.")), /never by an agent/);
+  assert.doesNotMatch(SKILL, /worktree|\bwaves?\b/i);
 });

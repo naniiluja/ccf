@@ -1,7 +1,6 @@
 # Implementation Plan — CCF (multi-iteration backlog; lead iteration at top)
 
-> **Execution rule: VERTICAL SLICES, RUN IN WAVES.** `/ccf:cook` runs tasks with no link between them (no `Depends on`, no shared file, no shared hotspot) at the same time, each in its own worktree (`scripts/plan-waves.mjs` computes the split).
-> `Depends on` lists only REAL dependencies, not queue order. A task starts only after every task it depends on has a **GREEN gate** and is merged; each wave's merged result is tested before the next wave starts.
+> **Execution rule: VERTICAL SLICES, CODED IN ORDER, VERIFIED ONCE.** Every task is coded in the main session, each after the tasks in its `Depends on`. The build, type-check and full test suite run once, after the last task is coded.
 > The `in-progress`/`in-review` status is read by the session-start hook to re-load context after compact — keep status up to date.
 
 > **Scope of this file: the CURRENT iteration only.** Closed iterations and their postmortems live in

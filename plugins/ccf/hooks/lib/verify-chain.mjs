@@ -37,6 +37,10 @@ export function shouldDriveVerify(signals) {
   return enabled && !stopHookActive && hasInReviewTask && editedCodeThisSession && !checkAlreadyRan;
 }
 
+export function hasRunningSubagent(backgroundTasks = [{ type: "", status: "" }]) {
+  return Array.isArray(backgroundTasks) && backgroundTasks.some((t) => t?.type === "subagent" && t.status === "running");
+}
+
 /**
  * Read whether the project opted into the test-design discipline, from <rulesDir>/testing.md.
  * The opt-in signal (matching the /ccf:init template) is the "Test design discipline" block together

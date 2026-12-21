@@ -21,9 +21,11 @@ test("plan-mode-guard fails closed: onFailure is block", () => {
   assert.equal(hookRunning("plan-mode-guard.mjs").onFailure, "block");
 });
 
-test("plan-mode-guard stays a UserPromptSubmit hook", () => {
-  const promptHooks = hooksJson.hooks.UserPromptSubmit.flatMap((group) => group.hooks);
-  assert.ok(promptHooks.some((hook) => String(hook.command).includes("/hooks/plan-mode-guard.mjs")));
+test("plan-mode-guard runs on UserPromptExpansion, matched to ccf:plan only", () => {
+  const groups = hooksJson.hooks.UserPromptExpansion;
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].matcher, "ccf:plan");
+  assert.ok(String(groups[0].hooks[0].command).includes("/hooks/plan-mode-guard.mjs"));
 });
 
 for (const script of [

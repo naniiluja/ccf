@@ -1,14 +1,14 @@
 # Implementation Plan — {{PROJECT_NAME}}
 
-> **Execution rule: VERTICAL SLICES, RUN IN WAVES.** `/ccf:cook` runs tasks with no link between them (no `Depends on`, no shared file, no shared hotspot) at the same time, each in its own worktree.
+> **Execution rule: VERTICAL SLICES, CODED IN ORDER, VERIFIED ONCE.** `/ccf:cook` codes every open task in the main session, each after the tasks in its `Depends on`.
 > Each task is a thin tracer-bullet that crosses all the layers it touches (DB + service + UI) — NOT a horizontal "all-DB-then-all-API" phase — so integration is proven early.
-> A task starts only after every task in its `Depends on` has a **GREEN gate** and is merged; each wave's merged result is tested before the next wave starts.
+> The build, the type-check and the full test suite run once, after the last task is coded. The Gate column lists the tests that must be green in that final run.
 > The `in-progress`/`in-review` status is read by the session-start hook to re-load context after compact — keep status up to date.
 
 ## Milestones
 {{MILESTONE_LIST}}
 
-> Status: `todo` / `in-progress` / `in-review` / `done` / `accepted` / `blocked`. Lifecycle: `todo → in-progress → in-review → done`. A task becomes `in-review` once its code+test are complete and merged (by `/ccf:cook`, or implemented directly in the session); only `/ccf:updatespec` writes `done` after `/ccf:check` passes.
+> Status: `todo` / `in-progress` / `in-review` / `done` / `accepted` / `blocked`. Lifecycle: `todo → in-progress → in-review → done`. A task becomes `in-review` once its code and tests are complete and the final verification run is green; only `/ccf:updatespec` writes `done` after `/ccf:check` passes.
 > `accepted` is closed like `done` but means the owner accepts closing despite a residual risk: `/ccf:updatespec` writes it only when at least one `risk` row in `.claude/plan/PENDING.md` points to the task and the user confirms. That table also holds actions waiting on a human, survives archiving, and its `open` rows are reminded at every session start.
 > Write the status as a **bare word** — no `**bold**` around it. Emphasis carries no information and the status is matched as a whole word.
 > Per-task detail in `task-NNN-*.md`.

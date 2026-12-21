@@ -97,14 +97,8 @@ export function blockStop(reason, systemMessage) {
 }
 
 /**
- * Surface a non-blocking advisory at Stop through BOTH channels: `additionalContext` (model-facing,
- * per the Claude Code 2.1.163 changelog's Stop additionalContext support — NOT YET OBSERVED live on
- * this project's harness) and `systemMessage` (user-facing). Lets
- * the stop proceed (exit 0) — this is the DUAL-CHANNEL sibling of `emitSystemMessage`, which reaches
- * only the user. Opt-in only: callers must gate this behind an explicit toggle (e.g.
- * `--dual-channel-stop`) since the default Stop advisory path must stay single-channel.
- * @param {string} context the model-facing context to inject
- * @param {string} message the user-facing advisory to display
+ * @param {string} context
+ * @param {string} message
  */
 export function emitStopAdvisory(context, message) {
   process.stdout.write(

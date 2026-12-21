@@ -33,6 +33,23 @@
 > **⚠️ BULK-CLOSE #1 (by explicit user command "đánh done toàn bộ"):** every open task across ALL iterations (017–019, 022/023/022a, 025a, 028a, 029a, 030/030a, 031/032/032a, 034a) was marked `done` by EXPLICIT user acceptance — NOT by each task's own `/ccf:check` + `/code-review` + (where applicable) live-verify observation. Several were `in-review` (code written, final review NOT run) and several were hanging live-verifies whose real behavior remains **UN-OBSERVED** (they need a plugin reload). This mirrors the 024a/034a precedent but applied in bulk. **Residual risk & how to re-open:** any hook/behavior whose live effect was never observed (022a MCP-inheritance, 025a Explore-inject, 028a auto-verify, 029a effort, 030a Kiro, 032a cook, 034a SubagentStop-gate) rests on unit/smoke/grounding evidence only; if a real-harness behavior later differs, re-open the specific iteration with a captured fixture. Opt-in hooks (`--auto-verify`, `--enforce-tests`) stay default-OFF, so their unobserved close carries no live risk until enabled.
 
 ---
+## Origin: main-session-cook (tasks 096 to 100)
+Owner request, 2026-12-21: upgrade CCF to the Claude Code changelog since 2.1.303, code every task before one final build and test run, and stop using agents to write code. Owner choices: delete the worktree code, add `ccf-bug-tracer`.
+
+## Task backlog: main-session-cook (in execution order)
+| # | Slice | Layers | Gate (tests green) | Depends on | Status |
+|---|-------|--------|--------------------|-----------|--------|
+| 096 | `/ccf:cook` codes in the main session and verifies once | command, skill, script, templates, tests | final run | — | done |
+| 097 | Read-only agent `ccf-bug-tracer` | agent, tests | final run | 096 | done |
+| 098 | Delete the worktree code, fix `scope-diff` for several tasks | scripts, libs, check, tests | final run | 096 | done |
+| 099 | Hooks follow the 2.1.353 contract | hooks, tests | final run | — | done |
+| 100 | Sync spec, READMEs and version 0.26.0 | spec, docs, manifests | final run | 096, 097, 098, 099 | done |
+
+## Closed: main-session-cook
+Closed 2026-12-21 after three review rounds of `ccf-spec-checker` plus one of `ccf-scope-checker`, run by hand from the repo's own `check.md` because the installed 0.25.0 copy cannot see uncommitted work. Final run: hook libs 497/497, `.claude/tests` 90 pass 1 skip, template libs pass, `tsc` 0, `validate --strict` 0. Not observed: the new `/ccf:cook` on a real backlog (PENDING A8) and the guard on `UserPromptExpansion` in an installed build (PENDING A9).
+- Lesson: a test over ONE declared file was green for the wrong reason, because an empty scope reports nothing out of scope. Assert the parsed input next to the result.
+- Known limits, older than this iteration: a `Files to touch` path with a space is split in two, a slash in its description reads as a path, and a project in a subdirectory of its git repo gets wrong scope paths.
+
 ## Origin: harness-refresh (tasks 090 to 095)
 
 Requested 2026-10-19: look at recent harness repos, trending GitHub, the Claude Code changelog and `shanraisshan/claude-code-best-practice` for what would improve CCF. Planned with `/ccf:plan`: 3 research agents (changelog 2.1.284 to 2.1.303, the best-practice repo, trending harnesses), then 5 `ccf-codebase-analyzer` on haiku. The owner picked all four candidate groups and added two defects of `/ccf:cook` (worktrees left behind, waves that run one after another), then handed every remaining decision over ("tự quyết định best practice") before going to sleep.

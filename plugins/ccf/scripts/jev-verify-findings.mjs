@@ -10,14 +10,13 @@
 // /ccf:check step 6b, on their behalf and only when the key is set) chooses to run it. It edits nothing
 // and always exits 0; `no-key`, `no-findings`, `no-diff`, `empty-diff`, `too-large`, an API failure
 // reason or `error` are reported in the JSON.
-// What is sent: `git diff <base>...HEAD` minus sensitive files (same filter and 80KB cap as the
-// completion-evidence hook), plus each finding's text, location and quoted rule.
 //
 // Usage:  node scripts/jev-verify-findings.mjs [--dir <path>] [--base <ref>] < report.md
 //         (default dir: $CLAUDE_PROJECT_DIR or cwd; default base: main, else master)
 // Needs:  TYPESAFE_API_KEY in the environment. CCF_JEV_URL overrides the base URL (test seam).
 
 import { spawnSync } from "node:child_process";
+import { untrackedDiff } from "../hooks/lib/untracked.mjs";
 import { askJev, JEV_DEFAULT_URL } from "../hooks/lib/jev-client.mjs";
 import { parseFailFindings, buildFindingQuestions, annotateFindings } from "../hooks/lib/finding-verify.mjs";
 
@@ -58,20 +57,24 @@ async function readStdin() {
  * @returns {string | null} stdout, or null when git fails
  */
 function git(dir, args) {
-  const r = spawnSync("git", args, { cwd: dir, encoding: "utf8", shell: false, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: dir, encoding: "utf8", shell: false, maxBuffer: 64 * 1024 * 1024 });
   return r.status === 0 && typeof r.stdout === "string" ? r.stdout : null;
 }
 
 /**
- * The diff /ccf:check step 4 reviews: `<base>...HEAD`, with base defaulting to main, then master.
  * @param {string} dir
  * @param {string | undefined} base
- * @returns {string | null}
+ * @returns {{ diff: string, unreadable: string[] } | null}
  */
 function reviewedDiff(dir, base) {
   const candidates = base ? [base] : ["main", "master"];
   const ref = candidates.find((c) => git(dir, ["rev-parse", "--verify", "--quiet", `${c}^{commit}`]) !== null);
-  return ref ? git(dir, ["diff", `${ref}...HEAD`]) : null;
+  const forkPoint = ref ? git(dir, ["merge-base", ref, "HEAD"])?.trim() : "";
+  const tracked = forkPoint ? git(dir, ["diff", forkPoint]) : null;
+  const untracked = git(dir, ["ls-files", "--others", "--exclude-standard"]);
+  if (tracked === null || untracked === null) return null;
+  const added = untrackedDiff(dir, untracked.split(/\r?\n/).filter(Boolean));
+  return { diff: tracked + added.diff, unreadable: added.unreadable };
 }
 
 try {
@@ -82,16 +85,17 @@ try {
   if (!key) done({ ok: false, reason: "no-key", note: "Set TYPESAFE_API_KEY to have Jev annotate FAIL: findings; the review stands without it." });
   if (findings.length === 0) done({ ok: false, reason: "no-findings" });
 
-  const diff = reviewedDiff(projectDir, readFlagValue(argv, "--base"));
-  if (diff === null) done({ ok: false, reason: "no-diff" });
+  const reviewed = reviewedDiff(projectDir, readFlagValue(argv, "--base"));
+  if (reviewed === null) done({ ok: false, reason: "no-diff" });
+  const { diff, unreadable } = reviewed;
 
   const req = buildFindingQuestions(findings, diff);
-  if (!req.ok) done({ ok: false, reason: req.reason, findings: annotateFindings(findings, {}) });
+  if (!req.ok) done({ ok: false, reason: req.reason, findings: annotateFindings(findings, {}), unreadable });
 
   const baseUrl = process.env.CCF_JEV_URL || JEV_DEFAULT_URL;
   const res = await askJev({ apiKey: key, baseUrl, state: req.state, questions: req.questions, timeoutMs: SCRIPT_TIMEOUT_MS });
-  if (!res.ok) done({ ok: false, reason: res.reason, findings: annotateFindings(findings, {}), omitted: req.omitted });
-  done({ ok: true, findings: annotateFindings(findings, res.answers), omitted: req.omitted });
+  if (!res.ok) done({ ok: false, reason: res.reason, findings: annotateFindings(findings, {}), omitted: req.omitted, unreadable });
+  done({ ok: true, findings: annotateFindings(findings, res.answers), omitted: req.omitted, unreadable });
 } catch {
   done({ ok: false, reason: "error" });
 }

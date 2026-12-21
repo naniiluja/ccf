@@ -35,15 +35,19 @@ export function findActiveTask(file) {
  * @returns {{ id: string, title: string } | null}
  */
 export function findInReviewTask(file) {
-  if (!existsSync(file)) return null;
-  let content;
+  const tasks = findInReviewTasks(file);
+  return tasks.length === 1 ? tasks[0] : null;
+}
+
+export function findInReviewTasks(file = "") {
+  if (!existsSync(file)) return [];
   try {
-    content = readFileSync(file, "utf8");
+    return collectTaskRows(readFileSync(file, "utf8").split(/\r?\n/))
+      .filter((row) => /^in[-\s]?review$/i.test(row.status))
+      .map((row) => ({ id: String(row.id), title: String(row.title) }));
   } catch {
-    return null;
+    return [];
   }
-  const rows = collectTaskRows(content.split(/\r?\n/)).filter((row) => /^in[-\s]?review$/i.test(row.status));
-  return rows.length === 1 ? { id: rows[0].id, title: rows[0].title } : null;
 }
 
 // Terminal statuses: a task in one of these is CLOSED — no further action needed, so it must not

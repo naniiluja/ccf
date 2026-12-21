@@ -9,16 +9,16 @@ plugins/ccf/
 ├─ .claude-plugin/plugin.json   # manifest
 ├─ .mcp.json                    # microsoft-learn + context7 (HTTP, key-less)
 ├─ commands/                    # 4 slash commands; /ccf:plan is a skill (see skills/)
-├─ agents/                      # 6 subagents, ALL read-only (see below)
+├─ agents/                      # 7 subagents, ALL read-only (see below)
 ├─ skills/                      # plan/ (the /ccf:plan workflow), grill-me/ (internal interview engine)
 ├─ hooks/                       # 7 .mjs hooks + hooks.json + lib/ helpers
-├─ scripts/                     # 13 human-run CLIs (nothing invokes them automatically)
+├─ scripts/                     # 10 human-run CLIs (nothing invokes them automatically)
 └─ templates/                   # {{...}} files that /ccf:init instantiates
 ```
 
 ## Agents (all read-only)
 
-All 6 CCF agents are read-only. You implement directly in the main session; `/ccf:cook` runs one built-in general-purpose agent per task in isolated worktrees. A spawned coding agent was measured slower than writing the code yourself with the plan already loaded.
+All 7 CCF agents are read-only. All code is written in the main session: `/ccf:cook` codes every open task there, then builds and tests once at the end.
 
 Every agent inherits the host project's tools, MCP servers and skills (no per-agent allowlist to maintain), and carries `disallowedTools: Write, Edit, NotebookEdit, Agent, Task`, so no file writes and no nested spawning.
 
@@ -27,6 +27,7 @@ Every agent inherits the host project's tools, MCP servers and skills (no per-ag
 | `ccf-codebase-analyzer` | Reads one slice of the codebase, reports what exists. Fanned out 5x by `/ccf:init` and `/ccf:plan`. |
 | `ccf-best-practice-researcher` | Fetches cited best practices from Context7 / MS Learn. |
 | `ccf-spec-writer` | Drafts spec text from a decisions summary; the main thread writes the files. |
+| `ccf-bug-tracer` | Finds the root cause of one build, test or runtime failure and proves it; the main session writes the fix. |
 | `ccf-spec-checker` | Fresh-context reviewer used by `/ccf:check`. |
 | `ccf-scope-checker` | Second reviewer in `/ccf:check`: does the diff stay inside the task's files and criteria, and cover all of them. |
 | `ccf-finding-refuter` | Runs in `/ccf:check` step 6c when a `FAIL:` exists: tries to disprove each one with quoted evidence and returns REFUTED, STANDS or UNRESOLVED (a fact it could not observe). A refuted or unresolved finding stays `FAIL:` with a note. |
@@ -37,10 +38,10 @@ Run directly with `node` (no build, no dependency, Node ≥ 18). The `.mjs` exte
 
 | Hook | Event | Behavior |
 |---|---|---|
-| `plan-mode-guard` | `UserPromptSubmit` | Blocks `/ccf:plan` outside plan mode (exit 2). |
+| `plan-mode-guard` | `UserPromptExpansion` (`ccf:plan`) | Blocks a typed `/ccf:plan` outside plan mode (exit 2). |
 | `plan-skill-inject` | `UserPromptSubmit` | In plan mode, nudges the model toward the `ccf:plan` skill, once per session. Never blocks. |
 | `session-start` | `SessionStart` | Re-injects the context-first reminder; re-loads the in-progress task after compact/clear; adds a freshness signal when code is newer than the spec. |
-| `updatespec-nudge` | `Stop` | Advisory only. Five nudges: verify your work, run check then updatespec, mark done tasks, archive closed iterations, prune old archived task files. |
+| `updatespec-nudge` | `Stop` | Advisory only. Silent while a subagent is still running. Five nudges: verify your work, run check then updatespec, mark done tasks, archive closed iterations, prune old archived task files. |
 | `auto-verify` | `Stop` | Opt-in (`--auto-verify`). The only blocking Stop hook: drives one verify step (`/ccf:check`, then `/ccf:updatespec`) via `decision: "block"`. |
 | `completion-evidence` | `Stop` | Opt-in (`--completion-evidence` + `TYPESAFE_API_KEY`). Advisory: asks Jev whether the diff meets the task's criteria. The diff leaves your machine. |
 | `explore-guide-inject` | `SubagentStart` (`Explore`) | Injects an LSP/Grep/Glob exploration directive into the built-in `Explore` agent. |
@@ -48,7 +49,7 @@ Run directly with `node` (no build, no dependency, Node ≥ 18). The `.mjs` exte
 Manual test:
 
 ```bash
-echo '{"prompt":"/ccf:plan","permission_mode":"default"}' | node hooks/plan-mode-guard.mjs
+echo '{"command_name":"ccf:plan","permission_mode":"default"}' | node hooks/plan-mode-guard.mjs
 # exit 2 + stderr saying plan mode is required
 ```
 
@@ -62,10 +63,8 @@ Human-run CLIs. File-mutating actions belong here, never in a hook.
 | `jev-slice-check.mjs` | Advisory: ask Jev which open tasks depend on each other (needs `TYPESAFE_API_KEY`). |
 | `jev-backtest.mjs` | Backtest Jev's dependency recall against the archived task corpus (needs `TYPESAFE_API_KEY`). |
 | `jev-verify-findings.mjs` | Advisory: ask Jev whether each `FAIL:` in a `/ccf:check` report is really in the diff. Annotates only. |
-| `plan-lint.mjs` | Read-only: lint the open task files (shared-file edits that force one-task waves, missing files or criteria, unknown predecessors, cycles). |
-| `plan-waves.mjs` | Print the wave split for the backlog; `--inline` lets Jev mark small tasks to run in the main session. |
-| `worktree-preflight.mjs` | Read-only pre-merge check of a parallel wave (scope, overlap, merge conflicts, rewritten acceptance criteria, weakened tests). |
-| `integrate-wave.mjs` | Merge a wave: preflight, `--no-ff` merge per branch, tests after every merge, reset to last green on red; removes the worktrees of merged branches (also after a stop), merged `worktree-agent-*` branches and stale registrations. |
+| `plan-lint.mjs` | Read-only: lint the open task files (missing files or criteria, unknown predecessors, cycles) and print the order `/ccf:cook` codes them in. |
+| `scope-diff.mjs` | Read-only: list the changed files outside every in-review task's `Files to touch`, and flag changed tests that lost assertions. |
 | `prune-archive.mjs` | Keep the task files of the newest 10 archived iterations; `--apply` stages `git rm` of older ones (default previews; never commits). `ARCHIVE.md` and git history stay the record. |
 | `spec-budget.mjs` | Read-only: measure `CLAUDE.md` plus every recursive `@import` (bytes, lines, depth, total); `/ccf:updatespec` prints it before → after. |
 | `eval-changelog.mjs` | Write the current version's `CHANGELOG.md` entry from the newest eval results, or `--not-run "<reason>"` (`--apply` to write; default previews; never commits). |

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.26.0
+
+**Breaking: `/ccf:cook` works differently.** It no longer spawns coding agents in worktrees and no longer commits. The main session codes every open task one after another, in `Depends on` order, then runs the build, type-check and full test suite once for the whole backlog. A red run collects every failure, fixes them together and runs again; a round that does not lower the number of failures stops the run. If you relied on parallel waves or on the per-wave commits, stay on 0.25.0. The cost: no test is seen red before its code exists, errors surface later, and independent tasks run in turn.
+
+New read-only agent `ccf-bug-tracer` (Opus): it reproduces one failure, rules out hypotheses and returns the root cause with `file:line`; the main session writes the fix. No CCF agent writes code any more.
+
+Removed: `plan-waves.mjs`, `worktree-preflight.mjs`, `integrate-wave.mjs`, their libs and tests, and the `.worktreeinclude` template. The `criteria-changed` gate goes with them, because it compared a branch with the main checkout. `plan-lint.mjs` prints `order` and drops `hotspot-collision`, `serial`, `waveCount` and `edgeKinds`.
+
+Fixed: `scope-diff.mjs` read only one task when several were `in-review`, so it reported the other tasks' files as out of scope; it now joins all of them, and also reports `weakenedTests`, which `/ccf:check` turns into a `WARN:`. `/ccf:check`, its reviewers and `jev-verify-findings.mjs` read uncommitted and untracked work too; `<base>...HEAD` missed it. `plan-mode-guard` moved to `UserPromptExpansion`, so asking a question that mentions `/ccf:plan` is no longer blocked.
+
+Claude Code 2.1.304 to 2.1.353 audit: the Stop hooks stay silent while a subagent runs, `updatespec` treats system memory as background context, and `architecture.md` marks what was observed apart from what comes from the docs only.
+
+eval: not run: the paid eval needs a sandbox-capable host and the owner's go-ahead (PENDING A6). `check.md` changed how it collects the diff and gained the weakened-test `WARN:`, so review quality is not re-measured for this version.
+
 ## 0.25.0
 
 Why `/ccf:cook` waves ran one task after another, and what changed. `plan-waves.mjs` puts two tasks on one hotspot class (README, CHANGELOG, `CLAUDE.md`, `.claude/rules/*`, lockfiles, shared config) in separate waves, and `/ccf:plan` told the planner to fold doc sync into every feature task, so a backlog where each task carried its own README edit became N waves of one task. New read-only script `plugins/ccf/scripts/plan-lint.mjs` reports it before a run (`hotspot-collision`, `serial`, and `no-files`, `no-criteria`, `no-task-file`, `unknown-dependency`, `dependency-cycle`); the `plan` skill now sends every shared-file edit to one final task that depends on the rest and runs the lint, and `/ccf:cook` step 2 runs it and asks the owner before running a serial backlog.
