@@ -1,4 +1,5 @@
 import { expandBraces, extractFiles, pathsClash } from "./slice-check.mjs";
+import { LEDGER_PATH } from "./cook-ledger.mjs";
 
 const INLINE_SCOPE = /^\s*(?:[-*]\s+)?\**files to touch\**\s*:\**\s*(.+)$/i;
 
@@ -52,7 +53,7 @@ export function assessScope({ changed = [""], tasks = [{ file: "", text: "" }] }
   const usable = (Array.isArray(tasks) ? tasks : []).filter((t) => t && typeof t === "object");
   const scopes = usable.map((t) => ({ file: normalize(t.file ?? ""), declared: declaredScope(t.text) }));
   const declared = [...new Set(scopes.flatMap((s) => s.declared))];
-  const bookkeeping = new Set([".claude/plan/PLAN.md", ...scopes.map((s) => s.file)]);
+  const bookkeeping = new Set([".claude/plan/PLAN.md", LEDGER_PATH, ...scopes.map((s) => s.file)]);
   const files = (Array.isArray(changed) ? changed : [])
     .map(normalize)
     .filter((file) => file !== "" && !bookkeeping.has(file));

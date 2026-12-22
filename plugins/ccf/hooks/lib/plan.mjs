@@ -94,7 +94,7 @@ export function isRealTaskRow(row) {
  * @param {string} cell raw status cell text
  * @returns {string} the status with surrounding emphasis/whitespace removed
  */
-function stripEmphasis(cell) {
+export function stripEmphasis(cell) {
   return cell.replace(/^[*_`\s]+/, "").replace(/[*_`\s]+$/, "");
 }
 

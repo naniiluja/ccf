@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { readStdinJson, emitContext } from "./lib/io.mjs";
 import { specsOlderThanCode } from "./lib/freshness.mjs";
 import { findActiveTask, findOpenPendingItems, buildPendingReminder } from "./lib/plan.mjs";
+import { readLedger, buildCookBreadcrumb } from "./lib/cook-ledger.mjs";
 
 const input = await readStdinJson();
 const cwd = String(input.cwd ?? process.cwd());
@@ -45,6 +46,8 @@ if (source === "compact" || source === "clear") {
       ` You have task ${task.id} in progress/in-review: ${task.title}.` +
       ` Read .claude/plan/ (task ${task.id}) to resume exactly where you left off instead of re-reading everything.`;
   }
+  const crumb = buildCookBreadcrumb(readLedger(cwd) ?? { tasks: [] });
+  if (crumb) msg += ` ${crumb}`;
 }
 
 msg += buildPendingReminder(findOpenPendingItems(join(planDir, "PENDING.md")));

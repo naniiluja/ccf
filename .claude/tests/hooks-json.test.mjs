@@ -40,3 +40,15 @@ for (const script of [
     assert.notEqual(hookRunning(script).onFailure, "block");
   });
 }
+
+test("cook-guard runs on PreToolUse for the shell tools and on UserPromptSubmit, fail-open on both", () => {
+  const guards = (event) =>
+    hooksJson.hooks[event].filter((group) => group.hooks.some((h) => String(h.command).includes("/hooks/cook-guard.mjs")));
+  const pre = guards("PreToolUse");
+  assert.equal(pre.length, 1);
+  assert.equal(pre[0].matcher, "Bash|PowerShell");
+  assert.equal(guards("UserPromptSubmit").length, 1);
+  const all = commandHooks().filter((h) => String(h.command).includes("/hooks/cook-guard.mjs"));
+  assert.equal(all.length, 2);
+  for (const hook of all) assert.notEqual(hook.onFailure, "block");
+});

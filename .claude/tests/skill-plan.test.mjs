@@ -85,3 +85,14 @@ test("steps 4 to 6: order comes from Depends on, one final run, and no agent wri
   assert.match(SKILL.slice(SKILL.indexOf("## 6."), SKILL.indexOf("## 7.")), /never by an agent/);
   assert.doesNotMatch(SKILL, /worktree|\bwaves?\b/i);
 });
+
+test("step 1a: a change that fits one message skips analyzers, interview and task file, but keeps a red-then-green test", () => {
+  const start = SKILL.indexOf("## 1a. Small change");
+  const end = SKILL.indexOf("## 1b.");
+  assert.ok(start >= 0 && end > start, "step 1a sits before step 1b");
+  const fast = SKILL.slice(start, end);
+  assert.match(fast, /skip steps 1b to 5/);
+  assert.match(fast, /adds no dependency, migration, public API or new file layout/);
+  assert.match(fast, /write the test first and confirm it fails/);
+  assert.match(fast, /bigger than it looked, say so and continue at step 1b/);
+});

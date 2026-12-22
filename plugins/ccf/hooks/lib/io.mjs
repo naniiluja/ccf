@@ -122,3 +122,16 @@ export function blockUserPrompt(reason) {
   process.stderr.write(reason);
   process.exit(2);
 }
+
+export function denyTool(reason = "") {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason: reason,
+      },
+    }),
+  );
+  process.exit(0);
+}

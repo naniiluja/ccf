@@ -129,3 +129,8 @@ test("assertionBalance: counts assertion-like lines removed and added in a unifi
 test("assertionBalance: unittest self.assert*, XCTAssert*, JUnit and xUnit Assert.* forms count", () => {
   assert.deepEqual(assertionBalance(DIFF("-        self.assertEqual(total(1, 2), 3)", "-        self.assertRaises(ValueError, parse, \"\")", "-    XCTAssertEqual(a, b)", "-    Assert.assertEquals(1, x);", "-    Assert.Equal(1, x);")), { removed: 5, added: 0 });
 });
+
+test("assessScope treats the cook ledger as bookkeeping, not scope creep", () => {
+  const result = assessScope({ changed: [".claude/plan/cook-ledger.md", "src/greet.js"], tasks: [{ text: INLINE_TASK, file: "" }] });
+  assert.deepEqual(result.outOfScope, []);
+});

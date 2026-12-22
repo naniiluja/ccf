@@ -11,7 +11,7 @@ plugins/ccf/
 ├─ commands/                    # 4 slash commands; /ccf:plan is a skill (see skills/)
 ├─ agents/                      # 7 subagents, ALL read-only (see below)
 ├─ skills/                      # plan/ (the /ccf:plan workflow), grill-me/ (internal interview engine)
-├─ hooks/                       # 7 .mjs hooks + hooks.json + lib/ helpers
+├─ hooks/                       # 8 .mjs hooks + hooks.json + lib/ helpers
 ├─ scripts/                     # 10 human-run CLIs (nothing invokes them automatically)
 └─ templates/                   # {{...}} files that /ccf:init instantiates
 ```
@@ -39,6 +39,7 @@ Run directly with `node` (no build, no dependency, Node ≥ 18). The `.mjs` exte
 | Hook | Event | Behavior |
 |---|---|---|
 | `plan-mode-guard` | `UserPromptExpansion` (`ccf:plan`) | Blocks a typed `/ccf:plan` outside plan mode (exit 2). |
+| `cook-guard` | `PreToolUse` (`Bash\|PowerShell`), `UserPromptSubmit` | While `.claude/plan/cook-ledger.md` lists a task not yet coded, denies a build, type-check or test command; on each prompt, adds one line of `/ccf:cook` progress. Ignores a ledger older than six hours. |
 | `plan-skill-inject` | `UserPromptSubmit` | In plan mode, nudges the model toward the `ccf:plan` skill, once per session. Never blocks. |
 | `session-start` | `SessionStart` | Re-injects the context-first reminder; re-loads the in-progress task after compact/clear; adds a freshness signal when code is newer than the spec. |
 | `updatespec-nudge` | `Stop` | Advisory only. Silent while a subagent is still running. Five nudges: verify your work, run check then updatespec, mark done tasks, archive closed iterations, prune old archived task files. |

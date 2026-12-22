@@ -33,7 +33,7 @@ You are running CCF `/ccf:updatespec`. Distill this session's lessons into **two
 Before step 1, run `node "<plugin-root>/scripts/spec-budget.mjs" --dir <project root>` and keep its `total` as the **before** figure for the Closing. The script is read-only and prints JSON: every file `CLAUDE.md` loads through recursive `@import` (at most four hops), with its bytes, lines and depth, plus `total`, `claudeMdOver` and `missing` imports.
 
 ### 1. Reflect & classify
-Review this session for lessons, then classify each as **spec** or **memory**:
+Review this session for lessons, then classify each as **spec** or **memory**. When `.claude/plan/cook-ledger.md` exists, read its `## Lessons` (a bug's category and the mechanism that would prevent it) and `## Rulings` (decisions `/ccf:cook` took for the user) as input too: a prevention that is a written rule belongs in the spec, and a ruling the user corrected is a `feedback` memory.
 - → **Spec**: project conventions and patterns, architecture, tech stack, new tooling — anything derivable from the code or belonging to the repo.
 - → **Memory (`feedback`)**: mistakes you (Claude) made plus their fixes, AND correct approaches the user confirmed. Record both: a losses-only memory makes future sessions timid, so logging the wins keeps confidence calibrated.
 - → **Memory (`user`)**: preferences, habits and working style the user expressed (e.g. "always use X", "don't refactor unprompted").
@@ -83,6 +83,8 @@ If `.claude/plan/` changed (tasks finished, reordered, added), update `PLAN.md` 
 2. The user confirms through `AskUserQuestion`, after you name the task and each of its `open` `risk` rows. Without that answer the task stays `in-review`.
 
 A `Touches UI: yes` task whose `Runtime evidence` reads `not run: <reason>` closes only as `accepted`, never `done`, with a `risk` row naming the unrun check, because its runtime behavior is unobserved however clean the review.
+
+When every task the ledger's `Tasks:` line names is now `done` or `accepted`, delete `.claude/plan/cook-ledger.md`: its lessons and rulings are now in the spec or memory, and a leftover file would be read again as fresh input by the next `/ccf:updatespec`.
 
 In the same pass, close an `action` row (`Status` becomes `closed`) only when its closing evidence exists, and write that evidence (a run log, a commit, a captured payload) into its `Closing evidence` cell; close a `risk` row the same way. `PENDING.md` is never archived: its rows outlive the iteration, and the session-start hook reminds the `open` ones every session. With no `PENDING.md`, create it from `templates/root/.claude/plan/PENDING.md.tmpl` before writing the first row.
 

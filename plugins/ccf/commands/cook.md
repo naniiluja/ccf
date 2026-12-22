@@ -13,7 +13,9 @@ You are running CCF `/ccf:cook`. Once `/ccf:plan` has produced a backlog, you wr
 1. **All code is written in this session.** Never hand a task to an agent to implement.
 2. **No build, test or type-check runs before every selected task is coded** (step 5). Running them after each task costs the user minutes per task.
 
-A compaction keeps only the start of this command. When the conversation was compacted, read this file again (Glob `**/ccf/commands/cook.md`), then resume from `PLAN.md`: any task still `todo` or `in-progress` means step 4, which then leads into step 5; all of them `in-review` means step 7.
+A compaction keeps only the start of this command. When the conversation was compacted, read this file again (Glob `**/ccf/commands/cook.md`), then resume from the ledger `.claude/plan/cook-ledger.md` (step 2), which you trust over your own memory: a row not yet `coded` means step 4, all rows `coded` means step 5, all `verified` means step 7. Without a ledger, resume from `PLAN.md` the same way.
+
+The `cook-guard` hook enforces rule 2 from that ledger: it denies a build, type-check or test command while any row is not `coded`. Do not route around it; finish coding instead.
 
 ## 0a. Style for user-facing text (applies to every step below that writes text for the user)
 **Scope boundary:** this rule governs the text you show the user (the task order, the progress lines, the stop-and-report message). It does NOT apply to the CCF repo's own source, which stays English per `.claude/rules/components.md` (never translate the repo itself). Marker words, section headings and identifiers stay verbatim in every language, because the verify step parses them.
@@ -43,13 +45,32 @@ Show every finding. Stop on `dependency-cycle` or `no-task-file` and say what to
 - The session list is EPHEMERAL. `.claude/plan/PLAN.md` stays the single source of truth across sessions, and only `/ccf:updatespec` may write `done` there.
 - `TaskCreate` / `TaskUpdate` / `TaskList` are NOT the `Task` spawn tool despite the shared prefix. If the harness does not expose them, say so in one line and track progress from `PLAN.md` alone. Never fall back to `TodoWrite`.
 
+**Write the ledger** `.claude/plan/cook-ledger.md`, because the session list dies with the session and a compaction erases what you decided. When a ledger exists and its `Tasks:` line names the same ids, keep it and resume; otherwise overwrite it with:
+
+```
+# CCF cook ledger
+Tasks: <ids in order, comma-separated>
+
+| Task | State | Note |
+| --- | --- | --- |
+| <id> | todo | |
+
+## Rulings
+
+## Lessons
+
+## Final run
+```
+
+`State` is a bare word: `todo`, then `coded` (step 4), then `verified` (step 6). The hook and `scope-diff.mjs` parse this table, so keep the header and the words verbatim.
+
 ## 3. One confirmation
 Find the commands that build, type-check and test the WHOLE project: the task gates, `.claude/rules/testing.md`, `package.json` scripts. Then ask once with `AskUserQuestion` to confirm the task order and those final commands. Say that nothing is built or tested until every task is coded, and that nothing is committed. If the user already confirmed both in this conversation, or `AskUserQuestion` is unavailable, state them in one line and continue, because this run only edits the working tree.
 
 When `git status --porcelain` already lists changes that belong to no selected task, name them in the same question: they will sit in the diff `/ccf:check` reviews.
 
 ## 4. Code every task, one at a time, in order
-**Resuming:** the tasks `PLAN.md` marks `in-progress` were started by an earlier run. In step 2's order, the last of them may be half-written, so compare its task file with the diff of its files and finish it; the ones before it are coded.
+**Resuming:** skip the rows the ledger marks `coded`. The first row still `todo` may be half-written, so compare its task file with the diff of its files and finish it.
 
 For each task:
 1. Write `in-progress` (a bare word) into its `PLAN.md` status cell when it reads `todo`. Never move a task backwards. `TaskUpdate` its entry to `in_progress`.
@@ -57,24 +78,25 @@ For each task:
 3. Write the tests AND the code. When the task file records `discipline: on`, design the contract-level EP/BVA/decision-table matrix for the public signature first and write the tests from it. Each test must be able to fail: ask which wrong implementation it would catch, since you will not see it red before the code exists.
 4. **Build only what the acceptance criteria require:** no speculative abstraction, no refactor the task did not ask for. Change only the files under `Files to touch` plus their tests. When the code proves the list wrong, correct the list in the task file and tell the user in one line.
 5. Read your own diff for this task against its criteria and the coding rules, and fix what you find. Do NOT build, test or type-check here.
-6. `TaskUpdate` its entry to `completed` and go straight to the next task. The `PLAN.md` cell stays `in-progress` until step 5 is green.
+6. Set its ledger row to `coded` with a one-line note of what changed, `TaskUpdate` its entry to `completed`, and go straight to the next task. The `PLAN.md` cell stays `in-progress` until step 5 is green.
 
-Do not pause between tasks to ask whether to continue. Stop only for a decision that is the user's to make and that the task file, the spec and the code do not answer.
+Do not pause between tasks to ask whether to continue. **Rule, don't stall:** when the task file, the spec and the code leave a choice open (an ambiguity, a conflict, a defect in the plan), decide it yourself and add a line under `## Rulings`: `- <task id>: <what you decided>; why: <reason>; cost if wrong: <what breaks>`. The user reads every ruling before `/ccf:check` (step 7), so a wrong one is caught there instead of blocking the run. Stop and ask only when the choice deletes data, changes a public contract other code depends on, or is a product decision only the user can make.
 
 ## 5. Verify once, after the last task
 Run the build, the type-check and the full test suite confirmed in step 3, one after another. Let all of them finish even when one fails, and collect EVERY failure before touching any code.
+- After every run, append each command to the ledger's `## Final run` as `` `<command>` -> exit <code>, <failure count> failures``.
 - **Green** → step 6.
 - **Red** → fix all collected failures in this session, then run the same commands again. Fix the code, not the test: change a test only when it contradicts an acceptance criterion, and name that criterion.
-- **A failure whose cause you cannot name after reading the code it points at** → spawn `ccf-bug-tracer` via Task with `run_in_background: false`, giving it the failing command, its output and the task file path. A spawn may still return an async ack first, so wait for the completion notification before reading the report. It is read-only and returns the root cause; you write the fix. When the report opens with `PARTIAL:` or the harness says it stopped at its turn limit, continue it once with `SendMessage`; if it is still partial, treat the cause as unknown. Unrelated failures may be traced by several tracers at once.
+- **A failure whose cause you cannot name after reading the code it points at** → spawn `ccf-bug-tracer` via Task with `run_in_background: false`, giving it the failing command, its output and the task file path. A spawn may still return an async ack first, so wait for the completion notification before reading the report. Tell it which fixes you already tried for that failure. It is read-only and returns the root cause; you write the fix, then copy its `### Category` and `### Prevention` into the ledger's `## Lessons` as one line, for `/ccf:updatespec` to turn into a rule. When the report opens with `PARTIAL:` or the harness says it stopped at its turn limit, continue it once with `SendMessage`; if it is still partial, treat the cause as unknown. Unrelated failures may be traced by several tracers at once.
 - **A fix round that does not lower the number of failures** → **STOP.** Count per command, and do not count tests that a build or type error had kept from running before. Leave every task `in-progress` and report the commands, the remaining failures and what you tried, because repeating the same guess only burns time.
 
 ## 6. Record the result
 For each task that records `Touches UI: yes`, run the slice for real (start the app, exercise the changed screen) and fill `Runtime evidence` in its task file as `<command/step> -> <observed result>`, or verbatim `not run: <reason>` when you cannot. A passing test does not show that the screen works. A screen that misbehaves is a failure: go back to step 5 with it.
 
-Then write `in-review` (a bare word, never `done`) into the `PLAN.md` cell of every selected task.
+Then write `in-review` (a bare word, never `done`) into the `PLAN.md` cell of every selected task, and set every ledger row to `verified`.
 
 ## 7. A single `/ccf:check`, then `/ccf:updatespec`
-Run **`/ccf:check`** once over the whole run's diff (Skill tool). Tell it the final commands and their real output from step 5, so it does not repeat a run on unchanged code. One review over the finished backlog also sees defects that only appear once the tasks are combined.
+First show the user every line under the ledger's `## Rulings`, or say there were none, because those are decisions taken in their place. Then run **`/ccf:check`** once over the whole run's diff (Skill tool). Tell it the final commands and their real output from step 5, so it does not repeat a run on unchanged code. One review over the finished backlog also sees defects that only appear once the tasks are combined.
 - **Any `FAIL:` or `PARTIAL:` anywhere → STOP, report to the user, and leave every task at `in-review`.** `PARTIAL:` means the review was cut off before it covered the whole diff, so its silence on the rest proves nothing.
 - **Clean** (no `FAIL:` finding and no `PARTIAL:` line) → invoke `/ccf:updatespec` to mark the tasks `done`.
 - When a Skill call fails or the tool is absent, tell the user explicitly which step could not be auto-invoked and the order to run by hand (`/ccf:check` → `/ccf:updatespec`).

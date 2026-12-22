@@ -45,7 +45,7 @@ Two remote HTTP servers, auto started/stopped by Claude Code at plugin scope:
 ## CCF self-checks (internal commands)
 - `/ccf:check` — verify the implementation against this spec (conformance, conventions, SOLID, cross-check).
 - `/ccf:updatespec` — refresh the spec after a session; **also records new tools with "when to use"** into this very file.
-- `/ccf:cook` — **use when**: you want the WHOLE todo/in-progress backlog implemented in one go. It codes every task in the main session in `plan-lint.mjs`'s `order`, runs the build, type-check and full test suite once at the end, then a single `/ccf:check` and `/ccf:updatespec`. It commits nothing. **Mutually exclusive with `auto-verify.mjs --auto-verify`**, which drives the same verify step.
+- `/ccf:cook` — **use when**: you want the WHOLE todo/in-progress backlog implemented in one go. It codes every task in the main session in `plan-lint.mjs`'s `order`, runs the build, type-check and full test suite once at the end, then a single `/ccf:check` and `/ccf:updatespec`. It keeps `.claude/plan/cook-ledger.md` (task states, rulings it took for the user, bug lessons, final-run results), which `cook-guard.mjs` reads to deny any build or test before the last task is coded, and `/ccf:updatespec` deletes once the tasks close. It commits nothing. **Mutually exclusive with `auto-verify.mjs --auto-verify`**, which drives the same verify step.
 - `ccf-bug-tracer` — **use when**: a build, test or runtime failure has a cause you cannot name after reading the code it points at. **How to call**: Task with the failing command, its output and the task file path; it returns the root cause with evidence, and you write the fix.
 
 ## Harness-supplied review/cleanup skills (observed, NOT CCF-shipped, both OPTIONAL extras)

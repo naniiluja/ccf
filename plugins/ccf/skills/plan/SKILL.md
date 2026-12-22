@@ -30,6 +30,11 @@ You are running CCF `/ccf:plan`.
 ## 1. Read existing context
 Read `CLAUDE.md` (root + nested) + `.claude/rules/*` + `.claude/plan/PLAN.md`. The new plan must be consistent with the spec and slot into the existing backlog.
 
+## 1a. Small change: skip the ceremony
+When the whole change fits in one message, skip steps 1b to 5: no analyzers, no interview, no task file, no `PLAN.md` row. It fits when the complete diff can be shown inline (about three files and 60 changed lines at most), adds no dependency, migration, public API or new file layout, and leaves no decision only the user can make. A plan this small costs the user more to read than the change itself.
+
+Read the files it touches, then present the plan as the exact edits per file plus the test that proves them and its command. After approval, write the test first and confirm it fails, apply the edits, run the command again and report its real output. With no task file, `/ccf:check` has nothing to gate, so that green run is the gate. When reading the code shows the change is bigger than it looked, say so and continue at step 1b.
+
 ## 1b. Discover the codebase with 5 parallel analyzers
 Launch **5 `ccf-codebase-analyzer` subagents in parallel** via Task, each on ONE of the agent's **set B (planning) slices**. Pass `run_in_background: false` on all 5 and wait for every report before step 2: since Claude Code v2.1.198 an omitted `run_in_background` defaults to background, which would let the interview start against reports that do not exist yet. Read-only research may fan out freely (shared with `/ccf:init` B1); writing never runs in parallel.
 

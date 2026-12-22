@@ -30,8 +30,8 @@ Sau đó mở Claude Code trong thư mục dự án và chạy `/ccf:init`.
 | Lệnh | Nói dễ hiểu là |
 |---|---|
 | `/ccf:init` | Dựng CCF cho dự án. Nó hỏi bạn vài câu rồi viết spec dự án (`CLAUDE.md`). Dự án có sẵn thì nó đọc code thật trước rồi viết spec theo đúng cấu trúc đó. |
-| `/ccf:plan` | Chẻ một feature thành các slice nhỏ có thứ tự (database, rồi service, rồi UI), mỗi slice có test riêng. Cần bật plan mode (Shift+Tab). |
-| `/ccf:cook` | Viết code cho mọi slice còn mở ngay trong session của bạn, lần lượt từng slice, rồi build và chạy toàn bộ test một lần ở cuối. Không tự commit. |
+| `/ccf:plan` | Chẻ một feature thành các slice nhỏ có thứ tự (database, rồi service, rồi UI), mỗi slice có test riêng. Thay đổi nhỏ, trình bày gọn trong một tin nhắn, thì đi thẳng tới bản sửa cụ thể để bạn duyệt. Cần bật plan mode (Shift+Tab). |
+| `/ccf:cook` | Viết code cho mọi slice còn mở ngay trong session của bạn, lần lượt từng slice, rồi build và chạy toàn bộ test một lần ở cuối. Một file ghi tiến độ giữ được qua lần nén hội thoại, một hook từ chối mọi lệnh build hay test cho tới khi code xong hết, và các quyết định nó tự đưa ra thay bạn được liệt kê trước khi review. Không tự commit. |
 | `/ccf:check` | Review thành phẩm đúng spec. Bước bắt buộc duy nhất trước khi task được đánh dấu xong. |
 | `/ccf:updatespec` | Ghi bài học của session này vào spec và memory hệ thống. |
 

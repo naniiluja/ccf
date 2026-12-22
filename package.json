@@ -1,6 +1,6 @@
 {
   "name": "@naniiluja/ccf",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "description": "Claude Context First — a context-first, spec-driven development workflow plugin for Claude Code.",
   "type": "module",
   "bin": {

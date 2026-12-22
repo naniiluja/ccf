@@ -30,8 +30,8 @@ Then open Claude Code in your project folder and run `/ccf:init`.
 | Command | What it does, in plain words |
 |---|---|
 | `/ccf:init` | Set up CCF in your project. It interviews you, then writes the project spec (`CLAUDE.md`). For an existing project, it reads your real codebase first and mirrors its structure. |
-| `/ccf:plan` | Break one feature into small ordered slices (database, then service, then UI), each with its own test. Requires plan mode (Shift+Tab). |
-| `/ccf:cook` | Write the code for every open slice in your session, one after another, then build and run all tests once at the end. It commits nothing. |
+| `/ccf:plan` | Break one feature into small ordered slices (database, then service, then UI), each with its own test. A change small enough to show in one message skips straight to the exact edits for you to approve. Requires plan mode (Shift+Tab). |
+| `/ccf:cook` | Write the code for every open slice in your session, one after another, then build and run all tests once at the end. A progress file survives a compact, a hook refuses any build or test until every slice is coded, and decisions it takes for you are listed before review. It commits nothing. |
 | `/ccf:check` | Review finished work against the spec. The single mandatory step before a task is marked done. |
 | `/ccf:updatespec` | Write this session's lessons back into the spec and the system memory. |
 

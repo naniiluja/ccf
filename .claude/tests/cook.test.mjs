@@ -110,3 +110,32 @@ test("templates: no generated project inherits the old strictly-sequential law",
     assert.doesNotMatch(readFileSync(file, "utf8"), /STRICTLY SEQUENTIAL|exactly ONE predecessor|no \*\*writing\*\* agents in parallel/, file);
   }
 });
+
+test("cook.md keeps a ledger: created in step 2, rows coded in step 4, verified in step 6, trusted after a compaction", () => {
+  assert.match(COOK.slice(0, 5000), /resume from the ledger `\.claude\/plan\/cook-ledger\.md`/);
+  const two = step("## 2. Lint and order", "## 3.");
+  assert.match(two, /\| Task \| State \| Note \|/);
+  for (const heading of ["## Rulings", "## Lessons", "## Final run"]) assert.ok(two.includes(heading), heading);
+  assert.match(step("## 4. Code every task", "## 5. Verify once"), /Set its ledger row to `coded`/);
+  assert.match(step("## 5. Verify once", "## 6."), /`## Final run`/);
+  assert.match(step("## 6. Record the result", "## 7."), /set every ledger row to `verified`/);
+});
+
+test("cook.md rules instead of stalling, and shows every ruling before /ccf:check", () => {
+  const four = step("## 4. Code every task", "## 5. Verify once");
+  assert.match(four, /\*\*Rule, don't stall:\*\*/);
+  assert.match(four, /why: <reason>; cost if wrong: <what breaks>/);
+  assert.match(four, /Stop and ask only when the choice deletes data, changes a public contract/);
+  assert.match(step("## 7.", "## 8."), /show the user every line under the ledger's `## Rulings`[\s\S]*Then run \*\*`\/ccf:check`\*\*/);
+});
+
+test("bug tracer lessons flow into the ledger and from there into /ccf:updatespec", () => {
+  for (const heading of ["### Category", "### Why earlier fixes failed", "### Prevention"]) assert.ok(TRACER.includes(heading), heading);
+  for (const category of ["missing spec", "cross-layer contract", "change propagation", "test gap", "implicit assumption"]) {
+    assert.ok(TRACER.includes(`\`${category}\``), category);
+  }
+  assert.match(step("## 5. Verify once", "## 6."), /copy its `### Category` and `### Prevention` into the ledger's `## Lessons`/);
+  const UPDATESPEC = readFileSync(join(ROOT, "plugins", "ccf", "commands", "updatespec.md"), "utf8");
+  assert.match(UPDATESPEC, /read its `## Lessons`/);
+  assert.match(UPDATESPEC, /delete `\.claude\/plan\/cook-ledger\.md`/);
+});

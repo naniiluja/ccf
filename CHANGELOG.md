@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.27.0
+
+`/ccf:cook` keeps a ledger at `.claude/plan/cook-ledger.md`: each task's state (`todo`, `coded`, `verified`), the rulings it took for the user, lessons from traced bugs and every final-run result. After a compaction it resumes from the ledger instead of its own memory. When a choice is left open it decides, records `why` and `cost if wrong`, and keeps going; it still stops for a data deletion, a public contract change or a product decision. Every ruling is shown to the user before `/ccf:check`.
+
+New hook `cook-guard` (`PreToolUse` on `Bash|PowerShell`, and `UserPromptSubmit`): while a ledger row is not `coded`, it denies a build, type-check or test command, and it adds one progress line to each prompt; `session-start` repeats that line after a compaction. A ledger older than six hours is ignored. `io.mjs` regains `denyTool` for it. CCF now ships 8 hooks.
+
+The `plan` skill gains step 1a: a change whose whole diff fits in one message skips the analyzers, the interview and the task file, and goes straight to the exact edits for approval, with the test still seen red before green.
+
+`ccf-bug-tracer` reports a `### Category` (missing spec, cross-layer contract, change propagation, test gap, implicit assumption), `### Why earlier fixes failed` and `### Prevention`. `/ccf:cook` copies them into the ledger, and `/ccf:updatespec` turns them into spec rules, then deletes the ledger once its tasks close. `scope-diff.mjs` treats the ledger as bookkeeping.
+
+eval: not run: neither `ccf-spec-checker.md` nor `check.md` changed, and the paid eval measures review quality only; the new hook is covered by the hook suites (463/463 lib, 49/49 io) and 9 seeded mutations, but has not yet run in a live `/ccf:cook` (PENDING A10).
+
 ## 0.26.0
 
 **Breaking: `/ccf:cook` works differently.** It no longer spawns coding agents in worktrees and no longer commits. The main session codes every open task one after another, in `Depends on` order, then runs the build, type-check and full test suite once for the whole backlog. A red run collects every failure, fixes them together and runs again; a round that does not lower the number of failures stops the run. If you relied on parallel waves or on the per-wave commits, stay on 0.25.0. The cost: no test is seen red before its code exists, errors surface later, and independent tasks run in turn.
