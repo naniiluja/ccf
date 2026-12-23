@@ -1,7 +1,7 @@
 ---
 description: Use only when the user explicitly asks to bootstrap a new project or onboard an existing one into the CCF workflow, because it writes the project's spec files. Generates CLAUDE.md + .claude specs + an initial plan of vertical slices.
 argument-hint: "[optional: short description of what you want to build]"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Task, Skill, AskUserQuestion, WebFetch, mcp__plugin_ccf_context7__resolve-library-id, mcp__plugin_ccf_context7__query-docs, mcp__plugin_ccf_microsoft-learn__*
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Task, Skill, AskUserQuestion, WebFetch, mcp__plugin_ccf_context7__resolve-library-id, mcp__plugin_ccf_context7__query-docs, mcp__plugin_ccf_microsoft-learn__*, mcp__plugin_ccf_github__*
 model: opus
 ---
 
@@ -49,7 +49,7 @@ Invoke the `grill-me` skill via the Skill tool, passing `init` as the argument. 
 Synthesize the result into a **decisions summary** and present it for the user to confirm.
 
 ### A2. Best-practice grounding
-Consult the docs for every chosen design pattern, DB design and framework before you write the spec, so the spec cites a source instead of your memory. Delegate to `ccf-best-practice-researcher` via Task **with `run_in_background: false`** (since Claude Code v2.1.198 a Task spawn omitting that flag defaults to background, which would let A3 start writing the spec before the researcher's report exists), or call Context7 (`resolve-library-id` → `query-docs`) and the Microsoft Learn docs tool yourself. Cite what you learned in the spec.
+Consult the docs for every chosen design pattern, DB design and framework before you write the spec, so the spec cites a source instead of your memory. Delegate to `ccf-best-practice-researcher` via Task **with `run_in_background: false`** (since Claude Code v2.1.198 a Task spawn omitting that flag defaults to background, which would let A3 start writing the spec before the researcher's report exists), or call Context7 (`resolve-library-id` → `query-docs`), the Microsoft Learn docs tool and the GitHub MCP (real code, issues and releases of a library's repository) yourself. Cite what you learned in the spec.
 
 ### A3. Generate spec files
 Read the templates in `${CLAUDE_PLUGIN_ROOT}/templates/root/`, instantiate them, and write the root `CLAUDE.md` plus `.claude/rules/*` into the root folder. If the project is **fullstack**, also write a nested `CLAUDE.md` plus `.claude/rules/*` inside `be/` (from `templates/backend/`) and `fe/` (from `templates/frontend/`).
@@ -89,7 +89,7 @@ Assign the agent's **set A (onboarding) slices**, which map the WHOLE project, u
 Each returns a structured report and writes no files (their `disallowedTools` enforces that).
 
 ### B2. Synthesize + validate
-Synthesize the 5 reports, then validate the observed patterns against best practices via Context7 and Microsoft Learn, or delegate to `ccf-best-practice-researcher` via Task **with `run_in_background: false`** (an omitted flag defaults to background since Claude Code v2.1.198, which would let B3 write the spec before the researcher's report exists). Flag every drift you find.
+Synthesize the 5 reports, then validate the observed patterns against best practices via Context7, Microsoft Learn and the GitHub MCP, or delegate to `ccf-best-practice-researcher` via Task **with `run_in_background: false`** (an omitted flag defaults to background since Claude Code v2.1.198, which would let B3 write the spec before the researcher's report exists). Flag every drift you find.
 
 ### B3. Generate spec reflecting the ACTUAL codebase
 Generate `CLAUDE.md` plus `.claude/` describing the existing codebase rather than an idealized one, using the same templates and the same under-200-line and `@import` rules. For a monorepo with several sub-packages, generate a nested `CLAUDE.md` per package. Write `.claude/plan/PENDING.md` from `templates/root/.claude/plan/PENDING.md.tmpl` too, with an empty table, unless the project already has one.

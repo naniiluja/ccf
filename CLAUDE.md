@@ -17,7 +17,7 @@ CCF is a **Claude Code plugin** that imposes a context-first, spec-driven workfl
   - `hooks/*.mjs` + `hooks/hooks.json` + `hooks/lib/` — 8 hooks (plan-mode-guard, cook-guard, plan-skill-inject, session-start, updatespec-nudge, auto-verify, completion-evidence, explore-guide-inject) sharing `lib/io.mjs` and the pure helpers in `hooks/lib/` (list the directory; an enumeration here drifted).
   - `scripts/*.mjs` — 10 CLIs (no event invokes them): `plan-lint.mjs` (read-only; lints the backlog and prints its execution order), `jev-slice-check.mjs`, `jev-backtest.mjs`, `jev-verify-findings.mjs`, `scope-diff.mjs` (files outside `Files to touch`, weakened tests), `archive-plan.mjs`, `prune-archive.mjs`, `memory-audit.mjs`, `spec-budget.mjs` and `eval-changelog.mjs`.
   - `templates/{root,backend,frontend}/**` — `*.tmpl` files with `{{...}}` placeholders for `/ccf:init` to instantiate.
-  - `.mcp.json` — bundles 2 remote MCP servers (microsoft-learn, context7).
+  - `.mcp.json` — bundles 3 remote MCP servers (microsoft-learn, context7, github read-only).
 - `bin/ccf-bootstrap.mjs` — the npx entry; only shells out to the `claude plugin` CLI, writes no files itself.
 
 ## Core invariants (read before editing)

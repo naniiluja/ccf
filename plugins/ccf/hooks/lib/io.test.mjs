@@ -185,7 +185,7 @@ test("session-start (source=startup): CCF-managed project → emitContext non-em
 const SESSION_START_BASE =
   "<ccf>This project follows the CCF (Claude Context First) workflow: context-first, spec-driven, " +
   "all code written in the main session (agents only analyze, trace bugs and review), built and tested once after the last task. " +
-  "Ground every design decision in Context7 + Microsoft Learn. Keep CLAUDE.md/.claude always fresh.";
+  "Ground every design decision in Context7 + Microsoft Learn + GitHub. Keep CLAUDE.md/.claude always fresh.";
 
 function pendingProject(content) {
   const dir = makeTmpProject();

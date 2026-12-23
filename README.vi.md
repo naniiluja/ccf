@@ -44,7 +44,7 @@ Không cần đọc mục này vẫn dùng được CCF. Dành cho ai tò mò.
 - **Hook** là lớp chắc chắn nhất. Command và agent chỉ là prompt, model có thể lờ đi. Hook là script chạy theo sự kiện session, lần nào cũng chạy: chặn `/ccf:plan` ngoài plan mode, nhắc cập nhật spec khi code đổi, nạp lại task đang dở sau khi compact.
 - **Agent** là 7 trợ lý chỉ đọc: một đọc từng phần codebase, một tra best practice từ tài liệu chính thức, một soạn thảo spec, hai reviewer soi code, một tìm cách bác bỏ từng lỗi chặn trước khi bạn xử lý, và một truy nguyên nhân gốc của lỗi khó. Không ai trong số đó viết code. Mọi code đều được viết trong session chính.
 - **Script** là 10 công cụ dòng lệnh chỉ chạy khi bạn (hoặc một lệnh, sau khi hỏi bạn) khởi động, vì chúng sửa file hoặc gọi API bên ngoài. Trong đó: `plan-lint.mjs` soát các file task trước khi chạy và in ra thứ tự code từng task, `prune-archive.mjs` dọn file task của các iteration cũ đã xong (archive và lịch sử git vẫn giữ lại), còn `memory-audit.mjs` báo cho `/ccf:updatespec` khi memory hệ thống đã phình đến mức cần dọn, `spec-budget.mjs` đo số byte spec mà mỗi session phải nạp, và `eval-changelog.mjs` ghi điểm eval của mỗi bản phát hành (hoặc lý do không chạy) vào `CHANGELOG.md`.
-- **Tra tài liệu ngay trong plugin.** CCF đi kèm Context7 và Microsoft Learn (MCP server), nên lời khuyên thiết kế trích từ tài liệu thật, không phải từ trí nhớ của model.
+- **Tra tài liệu ngay trong plugin.** CCF đi kèm Context7, Microsoft Learn và GitHub chỉ đọc (MCP server; GitHub cần biến `GITHUB_PERSONAL_ACCESS_TOKEN`), nên lời khuyên thiết kế trích từ tài liệu thật, không phải từ trí nhớ của model.
 
 Tài liệu nội bộ đầy đủ: [plugins/ccf/README.md](./plugins/ccf/README.md). Hook cần Node ≥ 18.
 

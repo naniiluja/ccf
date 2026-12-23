@@ -7,7 +7,7 @@ The Claude Context First plugin. See the [root README](../../README.md) for inst
 ```
 plugins/ccf/
 ├─ .claude-plugin/plugin.json   # manifest
-├─ .mcp.json                    # microsoft-learn + context7 (HTTP, key-less)
+├─ .mcp.json                    # microsoft-learn + context7 (key-less) + github (read-only, needs GITHUB_PERSONAL_ACCESS_TOKEN)
 ├─ commands/                    # 4 slash commands; /ccf:plan is a skill (see skills/)
 ├─ agents/                      # 7 subagents, ALL read-only (see below)
 ├─ skills/                      # plan/ (the /ccf:plan workflow), grill-me/ (internal interview engine)
@@ -25,7 +25,7 @@ Every agent inherits the host project's tools, MCP servers and skills (no per-ag
 | Agent | Role |
 |---|---|
 | `ccf-codebase-analyzer` | Reads one slice of the codebase, reports what exists. Fanned out 5x by `/ccf:init` and `/ccf:plan`. |
-| `ccf-best-practice-researcher` | Fetches cited best practices from Context7 / MS Learn. |
+| `ccf-best-practice-researcher` | Fetches cited best practices from Context7 / MS Learn / GitHub. |
 | `ccf-spec-writer` | Drafts spec text from a decisions summary; the main thread writes the files. |
 | `ccf-bug-tracer` | Finds the root cause of one build, test or runtime failure and proves it; the main session writes the fix. |
 | `ccf-spec-checker` | Fresh-context reviewer used by `/ccf:check`. |

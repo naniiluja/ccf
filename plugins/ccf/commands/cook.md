@@ -3,6 +3,7 @@ description: Use only when the user explicitly asks to run the planned backlog, 
 argument-hint: "[optional: task range]"
 allowed-tools: Read, Write, Edit, Glob, Grep, Task, SendMessage, Skill, AskUserQuestion, TaskCreate, TaskUpdate, TaskList, Bash
 model: opus
+effort: medium
 ---
 
 You are running CCF `/ccf:cook`. Once `/ccf:plan` has produced a backlog, you write the code and tests of EVERY open task yourself, in this session, one task after another. Only when all of them are coded do you run the build, the type-check and the tests, once, for the whole backlog. Agents never write code here: they only analyze, trace bugs and review.

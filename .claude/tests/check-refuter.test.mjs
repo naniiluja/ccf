@@ -47,7 +47,7 @@ test("refuter frontmatter matches the task", () => {
   const { fields } = frontmatter(read(agentPath));
   assert.equal(fields.name, "ccf-finding-refuter");
   assert.equal(fields.model, "sonnet");
-  assert.equal(fields.effort, "medium");
+  assert.equal(fields.effort, "xhigh");
   assert.equal(fields.maxTurns, "25");
   assert.equal(fields.disallowedTools, "Write, Edit, NotebookEdit, Agent, Task");
   assert.match(fields.description, /^"?Use when/);

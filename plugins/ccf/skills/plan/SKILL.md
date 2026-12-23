@@ -2,8 +2,9 @@
 name: plan
 description: "Use when a CCF-initialized project is in plan mode, after the user types /plan, or when they ask to plan a feature or change (lên kế hoạch, plan a change). Creates an implementation plan of vertical slices with declared dependencies, which /ccf:cook codes in the main session, grounded in best practices, with an interview, parallel codebase discovery and one task file per slice. Requires plan mode. Not for answering a plain question about the code."
 argument-hint: "[feature or change to plan]"
-allowed-tools: Read, Glob, Grep, Skill, Task, AskUserQuestion, WebFetch, Bash(node:*), mcp__plugin_ccf_context7__resolve-library-id, mcp__plugin_ccf_context7__query-docs, mcp__plugin_ccf_microsoft-learn__*
+allowed-tools: Read, Glob, Grep, Skill, Task, AskUserQuestion, WebFetch, Bash(node:*), mcp__plugin_ccf_context7__resolve-library-id, mcp__plugin_ccf_context7__query-docs, mcp__plugin_ccf_microsoft-learn__*, mcp__plugin_ccf_github__*
 model: opus
+effort: xhigh
 ---
 
 You are running CCF `/ccf:plan`.
@@ -59,7 +60,7 @@ Invoke the `grill-me` skill via the Skill tool, passing `plan` as the argument. 
 - **Feed step 1b into the interview.** The 5 reports already answer much of what the interview would otherwise ask blind, so pass their findings along and confirm rather than ask: "the analyzers found the tests run with `npm test` and that `foo.ts:42` is the only caller — still correct?". Every item under a report's **Unknowns** heading is a candidate question, and the highest-value one, because it is exactly what the code could not tell you.
 
 ## 3. Best-practice grounding
-Before finalizing, raise the plan to best-practice quality: call Context7 (`resolve-library-id` → `query-docs`) for the libraries involved and Microsoft Learn for platform guidance, or delegate to `ccf-best-practice-researcher` via Task with `run_in_background: false` (since Claude Code v2.1.198 a Task spawn defaults to background unless told otherwise, which would let step 4 finalize the plan before the report exists). Fold the findings into the plan.
+Before finalizing, raise the plan to best-practice quality: call Context7 (`resolve-library-id` → `query-docs`) for the libraries involved Microsoft Learn for platform guidance and the GitHub MCP for how a library's own repository uses, discusses or recently changed an API, or delegate to `ccf-best-practice-researcher` via Task with `run_in_background: false` (since Claude Code v2.1.198 a Task spawn defaults to background unless told otherwise, which would let step 4 finalize the plan before the report exists). Fold the findings into the plan.
 
 ## 4. Slicing and dependencies (CCF core)
 - **Slice VERTICALLY, not horizontally:** each task is a thin tracer-bullet that crosses ALL layers it touches (DB + service + UI) for one small piece of behavior, so integration feedback arrives early. Phasing the work as "all DB, then all API, then all FE" hides integration risk until the end.

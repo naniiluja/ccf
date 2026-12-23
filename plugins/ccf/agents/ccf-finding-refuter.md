@@ -2,7 +2,7 @@
 name: ccf-finding-refuter
 description: Use when /ccf:check has merged its review reports and at least one `FAIL:` line exists. Fresh-context adversarial reviewer that tries to refute each `FAIL:` with quoted evidence (the code verbatim at that location, or a command and its real output) and returns REFUTED, STANDS or UNRESOLVED per finding. Read-only, adds no new findings, does NOT fix code and never deletes or downgrades a finding. Invoked by /ccf:check step 6c, never for coding.
 model: sonnet
-effort: medium
+effort: xhigh
 maxTurns: 25
 disallowedTools: Write, Edit, NotebookEdit, Agent, Task
 ---

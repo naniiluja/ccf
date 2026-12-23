@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.0
+
+The plugin bundles a third MCP server, the official GitHub server (`https://api.githubcopilot.com/mcp/readonly`, read-only toolsets only). `ccf-best-practice-researcher`, the `plan` skill and `/ccf:init` use it alongside Context7 and Microsoft Learn to read a library's own repository: real usage, open issues, recent releases and breaking changes. It authenticates with `Authorization: Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}`; without that variable it shows as failed in `/mcp` and research continues on the other two servers.
+
+Effort is fixed per phase: the `plan` skill runs at `xhigh`, `/ccf:cook` at `medium`, and `/ccf:check` with `ccf-spec-checker`, `ccf-scope-checker` and `ccf-finding-refuter` at `xhigh`. A skill's or command's `effort` lasts only for the turn that invoked it, so later turns of a plan interview run at the session level; an agent keeps its level for the whole run.
+
+eval: not run: `check.md` and the three reviewers changed only their `effort` level, the paid eval needs a sandbox-capable host and the owner's go-ahead (PENDING A6), and the GitHub server has not yet connected on an installed build (PENDING A11).
+
 ## 0.27.0
 
 `/ccf:cook` keeps a ledger at `.claude/plan/cook-ledger.md`: each task's state (`todo`, `coded`, `verified`), the rulings it took for the user, lessons from traced bugs and every final-run result. After a compaction it resumes from the ledger instead of its own memory. When a choice is left open it decides, records `why` and `cost if wrong`, and keeps going; it still stops for a data deletion, a public contract change or a product decision. Every ruling is shown to the user before `/ccf:check`.

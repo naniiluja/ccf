@@ -5,6 +5,7 @@ A catalog of this project's tools, with **when to use** each, so future-session 
 ## MCP servers
 - **context7** — look up current docs for libraries/frameworks. **Use when:** you need a lib's API syntax/best practice/migration. How: `resolve-library-id` → `query-docs`.
 - **microsoft-learn** — look up Microsoft/.NET/Azure docs. **Use when:** working with a Microsoft platform.
+- **github** (read-only) — search a library's repository, issues and releases. **Use when:** the docs lag behind the code, or you need real usage or a known bug. Needs `GITHUB_PERSONAL_ACCESS_TOKEN`.
 {{EXTRA_MCP}}
 <!-- Example after the user installs the Supabase MCP:
 - **supabase** — manage DB/migrations/edge functions. **Use when:** you need the schema (`list_tables`), to run a migration (`apply_migration`), or to debug the DB (`get_logs`). Input/output: ...
